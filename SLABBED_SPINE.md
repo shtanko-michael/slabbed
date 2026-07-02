@@ -10,6 +10,22 @@
 
 ---
 
+## 2026-07-02 — Convergence-session closeout on `main`: TS-compat revival + never-pop + ceiling-hung dy + useOn placement-path pins (9 local commits, 59/59)
+
+- **Branch:** `main` · **HEAD:** `0d992984` · **base:** `77a625ff` · **MC:** 1.21.11 · **9 commits ahead of origin, NOTHING pushed**
+- **Behavior fixes** (each an atomic commit, each proven by a fresh full suite at its HEAD):
+  - `b9d4c693` modern `terrain_slabs` mod-id detection (TS compat was inert vs TS 3.x) — cherry-pick of `00b6a7c4`; 54/54.
+  - `135d125f` never offset powder snow + dev TS runtime — cherry-pick of `85537dcd`; 54/54 (also fixed the stale-processedMods env break that crashed runGameTest at base).
+  - `8d1b42ef` TS world-hole "DODO" fix — cherry-pick of `42002295`; main-context proof 54/54 (see the companion correction-of-record entry below for the donor claims in its body).
+  - `33f31996` veg smoosh guard — don't double-offset models TS already owns (behavior port of compat `6f0c73e6`); 54/54.
+  - `b7e95519` NEVER-POP freeze-on-place law, `FROZEN_FLAT` chunk attachment (behavior port of compat `8aafd1ff`; donor's unchecked-anchor-for-lowered lane deliberately NOT ported); 56/56 (+2 real-onPlaced tests).
+  - `15e35d91` ceiling-hung decorations take dy from the support ABOVE only (behavior port of compat `2a50335e` / 1.21.1 `434e7c41`; chains + speleothems excluded per Julia's rulings); RED-first, then 57/57.
+- **Test/diagnostic commits:** `f0e21532` first-ever real-useOn placement-path pins (control + −0.5 lane; every prior test built fixtures via `setBlockState`); 59/59. `316720ea` RED diagnostic, deliberately UNREGISTERED: a −1.0-lowered slab reaches vanilla `canReplace` unremapped (intent-mixin gate is `== -0.5d` exactly) → side click COMBINES to a double AND the floor visually pops +0.5; RED run-proven, gate stays 59/59 with it unregistered. `0d992984` docs-only spine correction (entry below).
+- **Evidence level: headless-green, needs live confirmation — NO exception.** Nothing from this session was live-confirmed; donor-line live tags (compat `8aafd1ff`, `42002295`) are donor evidence only. Independently re-verified: two wrap passes + a Phase G adversarial skeptic each re-ran the suite fresh at/near HEAD (59/59, `--rerun-tasks`).
+- **Open Julia decisions** (details + live-test checklist in `HANDOFF.md`): release-line residue (`eab0d786`/`622bac6a`) merge-vs-lean; version string for the next cut (tree says 0.3.0-beta.2, release line reached 0.4.0-beta.3); stairs class-12 ruling (visual −0.5 with vanilla collision); chains class-11 scope; hanging-sign follow keep/revert; −1.0 combine-vs-extend fix mechanism (canBeReplaced-dy mixin donor forge1201 `e9a6f45d` vs widening the intent-mixin remap), then register the `316720ea` RED test.
+
+---
+
 ## 2026-07-02 — Provenance correction of record for cherry-pick `8d1b42ef` (TS world-hole "DODO" fix)
 
 - **Branch:** `main` · **applies to commit:** `8d1b42ef` (cherry-pick of compat `42002295`) · **MC:** 1.21.11

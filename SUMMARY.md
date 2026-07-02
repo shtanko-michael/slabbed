@@ -17,7 +17,7 @@
 - **Bed coordination:** Either half on a slab offsets both halves.
 - **Double-block handling:** Upper halves check two blocks down.
 - **Hanging exclusion from downward offset:** `HANGING=true` blocks aren’t pushed down by slabs; instead they can receive the +0.5 upward offset when under top slabs.
-- **Stairs:** Re-enabled slab offset (user-requested) despite possible visual quirks; will refine later.
+- **Stairs:** Re-enabled slab offset (user-requested) despite possible visual quirks; will refine later. **[Correction 2026-07-02: current state — stairs get the visual −0.5 while collision stays at vanilla height, a real WYSIWYG mismatch; resolution (collision-follow port vs excluding stairs from lowering) is an open Julia decision — see HANDOFF.md.]**
 - **Wall-mounted blocks:** Wall signs, wall banners, wall torches, wall hanging signs check the attached block’s column for slab offset.
 - **Top-slab support faces:** `isSideSolid` and `sideCoversSmallSquare` return true for `Direction.DOWN` on top slabs (enables hanging attachments).
 - **Model/Outline/BE offsets updated to `getYOffset()`:**
@@ -74,7 +74,7 @@
 - **Placement edge cases:** Gaps under top slabs can still be finicky due to targeting.
 - **Carpet/snow replacement:** Carpet and snow layers cannot coexist with slab placement in the same block space; placing a slab will replace them (vanilla behavior). Ghosting is avoided by excluding thin top-layer blocks from visual offsets.
 - **Hanging roots:** Follow vanilla survival rules; no special slab support yet.
-- **TorchBlockMixin:** Exists but is not registered in `slabbed.mixins.json`. Redundant with shared hooks (`SlabSupportStateMixin` + `SlabSupportBlockMixin`). Can be removed or registered if targeted torch behavior is needed later.
+- **TorchBlockMixin:** ~~Exists but is not registered in `slabbed.mixins.json`.~~ **[Correction 2026-07-02: it IS registered — `torch.TorchBlockMixin` in `slabbed.mixins.json`. The "unregistered/redundant" claim below is stale.]**
 - **Compat:** Terralith blocks are excluded from slab offsets when the Terralith mod is present (subtractive-only, mod-gated).
 - **Compat:** Optional veto for `terrainslabs` (Countered’s Terrain Slabs) skips Slabbed visual offsets on `terrainslabs:*` blocks to mitigate ghost terrain.
 
@@ -92,4 +92,4 @@
 - In-game visual audit for all categories (required before final release tag).
 - Investigate rail slope visuals (deferred).
 - Optional: refine stairs offset/face-culling handling.
-- Optional: clean up unregistered `TorchBlockMixin`.
+- ~~Optional: clean up unregistered `TorchBlockMixin`.~~ **[Stale — see correction above: it is registered.]**
