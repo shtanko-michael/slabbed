@@ -10,6 +10,26 @@
 
 ---
 
+## 2026-07-02 — Provenance correction of record for cherry-pick `8d1b42ef` (TS world-hole "DODO" fix)
+
+- **Branch:** `main` · **applies to commit:** `8d1b42ef` (cherry-pick of compat `42002295`) · **MC:** 1.21.11
+- `8d1b42ef` landed on `main` carrying the donor commit's verbatim body. Two claims in that
+  body are evidence from the DONOR `42002295` on the TS-compat/release line only — they do
+  **not** describe this cherry-pick into `main`'s diverged `SlabSupport` shape:
+  - **"58/58 gametests pass"** — donor-line count. In `main` context, the suite at `8d1b42ef`
+    was re-verified 54/54 (Phase G stage-1 verification), and the full suite at the current
+    HEAD containing this commit is a fresh 59/59 green.
+  - **"LIVE-CONFIRMED by Julia"** — that live confirmation was of the compat/release-line jar.
+    No live tag points at `8d1b42ef` on `main` (`git tag --points-at 8d1b42ef` is empty).
+    On `main`, this cherry-pick is **headless-green, needs live confirmation**.
+- History is deliberately NOT rewritten: `8d1b42ef` stands as-is; this entry is the
+  correction of record for anyone reading `git log` on `main`. The commit's code was
+  independently audited sound in Phase G and is covered by the current green suite.
+- **Proof:** `./gradlew runGameTest --rerun-tasks` at this tree (docs-only change over
+  `316720ea`): "All 59 required tests passed", BUILD SUCCESSFUL.
+
+---
+
 ## 2026-06-07 — `0.3.0-beta.1` released: Terrain Slabs compatibility
 
 - **Branch:** `claude/terrain-targeting-overhaul-20260606` · **HEAD:** `9f85d8b6` · **MC:** 1.21.11
