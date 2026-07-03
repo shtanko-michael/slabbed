@@ -73,7 +73,7 @@ particle spawn stays at grid height. Redstone torch (floor+wall) is fixed; these
 
 | # | Emitter | Tag |
 |---|---|---|
-| 2a | **Candle + candle cake** (`AbstractCandleBlock.spawnCandleParticles`) — smoke + small-flame float above the wick. **CONFIRMED live (FAIL, too high).** | BUG · designed: `@Mixin(AbstractCandleBlock)` redirect mirroring the torch mixin (client-render, so ships UNVERIFIED-by-CI). |
+| ~~2a~~ | ~~Candle + candle cake particles float~~ — **FIXED (`CandleParticleMixin`, pending commit).** `AbstractCandleBlock` covers both `CandleBlock`/`CandleCakeBlock` (neither overrides `randomDisplayTick`). Redirects the `spawnCandleParticles` call from inside the real particle-spawning offset dispatcher (yarn: `method_31611`, which — unlike `spawnCandleParticles` itself — has the real `BlockPos` in scope), adding `getVisualYOffset` to Y. | **RESOLVED (mixin-verified)** · `HEADLESS-ONLY` for the mixin-applies proof (122/122, server boot validates the exact target signature/injection point — would crash on a wrong intermediary name). The RENDERED particle position is `UNVERIFIED` (client-only, no gametest can assert it) — needs one live look. |
 | 2b | ~~Campfire smoke/lava particles~~ — **REFUTED live (PASS).** Not a bug; removed. | — |
 | 2c | **Redstone ore** glow particles. | UNVERIFIED (not live-checked) |
 | 2d | **Zero headless coverage for particle offsets** exists at all — the redstone-torch fix and every sibling are CI-invisible (mutation of the particle dy is caught by NO test). | TEST-GAP (structural) |
