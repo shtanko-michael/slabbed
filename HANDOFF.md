@@ -7,25 +7,25 @@
 
 - **Branch:** `main` (Julia's PRIMARY worktree — this checkout IS main)
 - **Worktree:** `/Users/joolmac/CascadeProjects/Slabbed`
-- **HEAD:** `571c1bcb` = last code/behavior commit; this binder-refresh docs commit sits on top
+- **HEAD:** `18e3d7ab` = last code/behavior commit (dy spec test); docs commits sit on top
   (run `git rev-parse --short HEAD` for the exact tip).
 - **Minecraft:** 1.21.11 · **Loader:** Fabric · **Java:** 21
 - **Version string in tree:** `mod_version=0.3.0-beta.2` (unchanged — see Julia decision Q2)
-- **32 commits ahead of `origin/main`. NOTHING PUSHED** — every commit is LOCAL ONLY.
+- **36 commits ahead of `origin/main`. NOTHING PUSHED** — every commit is LOCAL ONLY.
 - **Latest staged jar:** `SLABBED TEST 13.jar` (Modrinth jar-swap profile, Slabbed + Terrain
-  Slabs; older `SLABBED TEST N` jars disabled, not deleted).
+  Slabs; older `SLABBED TEST N` jars disabled, not deleted). NOTE: TEST 13 predates the row-G
+  smoosh fix + the dy spec — re-stage before the next live pass if smoosh-under-TS is on the list.
 
-## Status: headless-green (95/95), needs live confirmation
+## Status: headless-green (107/107), needs live confirmation
 
-Full suite at HEAD: **95/95 gametests green** (`./gradlew runGameTest`, fresh, multiple runs).
+Full suite at HEAD: **107/107 gametests green** (`./gradlew runGameTest`, fresh, multiple runs).
 Tree clean. **No commit from this session is live-confirmed** — every behavior fix is
-headless-green and needs Julia's Modrinth jar-swap pass on `SLABBED TEST 13.jar` (checklist
-inlined below). Particle and smoosh-under-TS work is client-render / TS-dependent — headless
-proves the math and the mixin-apply; the rendered result needs Julia's eyes.
+headless-green and needs Julia's Modrinth jar-swap pass. Particle work is client-render (headless
+proves the math, the rendered result needs Julia's eyes). Smoosh-under-TS is **no longer in that
+bucket** — it is headless-pinned through the real TS classification (see below).
 
-Suite count lineage: 59 (convergence close, `0d992984`) → **95** (this session; +36 across the
-`/slabdy` tooling tests, recorder tests, the never-pop matrix, the block-entity + state-change
-pins, and the RED-first fix tests).
+Suite count lineage: 59 (convergence close, `0d992984`) → 95 (overnight cohesion) → **107**
+(this turn: +4 `SmooshUnderTerrainSlabsTest`, +8 `DySpecificationTest`).
 
 ## This session's commits (2026-07-02 `/slabdy` revival + overnight cohesion, `da6b798e..571c1bcb`)
 
@@ -88,15 +88,20 @@ be a passive reading at the UL corner… I should not have to invoke the command
 - The overlay draws through `HudElementRegistry.addLast` (NOT `HudRenderCallback`, which is dead
   in fabric-rendering-v1 16.x — that was why it never showed).
 
-## Root-caused this session but NOT shipped (live-dependent)
+## Smoosh-under-TS — FIXED + headless-pinned (`3d9be2e8`)
 
-- **Smoosh-under-TS (hanging sign / roots):** `SlabSupport.ceilingHungDecorationDy` — under a TS
-  support, `shouldSkipOffset` skips the lowered-support lanes but the code **falls through to the
-  +0.5 top-like-ceiling chain walk**, pushing the hanger UP into the TS. Documented intent is
-  dy=0 flush. **Fix design:** when `CompatHooks.shouldSkipOffset(above)`, return `0.0` flush and
-  skip the chain walk. NOT shipped — the gametest TS shim is a plain vanilla slab (can't
-  headless-verify real-TS behavior) and the TS-compat path is live-confirmed history I won't
-  change blind. Full design in `RELEASE_REGRESSION_TRIGGERS.md` §3.
+- **Was** the one inversion in `PORT_FIX_MATRIX.md` (5 other branches had it, main didn't).
+  `SlabSupport.ceilingHungDecorationDy`'s cursor walk called `isTopLikeCeilingSurface(cur)`
+  unguarded; a TS surface classifies TOP_LIKE, so the walk returned +0.5 and smooshed the hanger
+  UP into the TS. Fixed by guarding the walk with `!CompatHooks.shouldSkipOffset(cur)` (spec row
+  `CH-TS` in `DY_SPEC.md`).
+- **The "can't headless-verify — shim is a vanilla slab" belief was wrong.** `TerrainSlabsTestShim`
+  registers real `terrain_slabs:*` blocks, so `SmooshUnderTerrainSlabsTest` RED/GREEN-pins it
+  through the actual `TerrainSlabsCompat` classification. This unblocks headless proof for the
+  other TS rows too.
+
+## Still live-dependent
+
 - **Dripstone smoosh, redstone propagation, one-frame client placement flash:** LIVE-only, logged
   in the checklist. The placement "flash" is an irreducible client-prediction gap — the server dy
   is now correct and locked.
