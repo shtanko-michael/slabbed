@@ -10,6 +10,25 @@
 
 ---
 
+## 2026-07-02 — `/slabdy` always-ship revival + overnight cohesion pass on `main`: never-pop matrix + 5 WYSIWYG fixes (21 local commits, 95/95)
+
+- **Branch:** `main` · **HEAD:** `571c1bcb` · **base:** `da6b798e` (convergence-session close) · **MC:** 1.21.11 · **31 commits ahead of origin, NOTHING pushed** · **staged jar:** `SLABBED TEST 13.jar`.
+- Continuation of the same 2026-07-02 day: after the convergence closeout, Julia live-tested the staged jars, sent video + screenshots, and asked for a cohesive pass ("do the most you can to make this all cohesive"). This entry records that pass.
+- **Debug-tooling policy REVERSED (deliberate):** the convergence close left main "release-stripped, no `/slabdy`". Julia's feedback ("it should be a passive reading at the UL corner… I should not have to invoke the command") reversed that. `/slabdy` now **ships in every jar, never compiled out**, with a passive UL-corner target-dy overlay **ON by default** (`slabbed.targetDyOverlay` defaults `"true"`; bare `/slabdy` toggles; `-Dslabbed.targetDyOverlay=false` for a clean release cut). `27b6a9a6`/`361ebdee`/`f2fe3ffd`/`3172014d`/`4a1023f8`. The overlay had never rendered because `HudRenderCallback` is dead in fabric-rendering-v1 16.x → migrated to `HudElementRegistry.addLast`.
+- **GitHub issues:** `c5f01bfd` GH #22 (full block shares a lowered log-carrier's dy); `75ffcb5d` GH #21 fence/wall/pane render flush; `a76791e6` GH #21 **completion** — outline + raycast follow the lowered model (the first #21 fix lowered only the model, and a false-green test had ASSERTED the bug).
+- **Overnight WYSIWYG / never-pop fixes** (each RED-first, headless-proven; particle + smoosh work is client/TS-render so the math is proven but the rendered result is LIVE-only):
+  - `1dc94f31` fences/walls/panes/gates obey never-pop — they failed the `isSolidBlock` gate in `isOrdinaryAnchorCandidate` so were never height-locked → popped on any neighbor change.
+  - `78ec0aa4` keep the height-lock through an in-place transform (grass→dirt jitter); `replacementPreservesAnchor` gates the `onStateReplaced` clear. **Gametest lesson:** `setBlockState` with `NOTIFY_LISTENERS` does NOT fire `onStateReplaced` in 1.21.11 — my first test false-greened; `NOTIFY_ALL` went RED and confirmed the strip.
+  - `7f213cb1` height-lock lowered block entities (hopper/chest/furnace snap); new `qualifiesForBlockEntityLoweredAnchor` lane (ceiling-hung EXCLUDED → hanging signs still follow).
+  - `a414ad3d` lowered redstone-torch particles follow the model — `RedstoneTorchBlock`/`WallRedstoneTorchBlock` are SIBLINGS of `TorchBlock` (not subclasses), so the old particle mixin never covered them; two new `@Redirect` mixins add dy to the dust Y (vanilla jitter preserved).
+- **AUTO regression matrix** (Julia's "I want a permanent record that these things should all be tested before releases" + "how do we make this more efficient"): `RELEASE_REGRESSION_TRIGGERS.md` (`4fad05db`, permanent per-release checklist tagging each trigger AUTO vs LIVE) + `NeverPopMatrixTest` (`381e3f2d`), `StateChangeAnchorTest` (`cb8acdc6`), `BlockEntityNeverPopTest`, `AnchoredSlabTriadTest`. `571c1bcb` folded the overnight fixes into the checklist as AUTO rows and recorded the smoosh-TS root cause.
+- **Recorder enrichment + detector cleanup:** `f39ebed7`/`121139b8` enriched the live recorder (triad/DODO/smoosh/gap/mismatch) and stopped the render-trace field lying about fences. `606cc5c5`/`d56c092e`/`be19f96f` fixed `SlabbedDiagnostics.triadMismatch` false-positives (beds/chains via collision-baseline math, then top slabs via a base-0 assumption) → whitelist is now base-0 blocks only. The "anchored slab bug" Julia flagged was proven a lowered-TOP-slab false positive (`AnchoredSlabTriadTest`), not a mod bug.
+- **Root-caused, NOT shipped (live-dependent):** smoosh-under-TS — `SlabSupport.ceilingHungDecorationDy` falls through to the +0.5 ceiling chain-walk under a TS support instead of returning flush; fix design recorded in `RELEASE_REGRESSION_TRIGGERS.md` §3 but not shipped (gametest TS shim is a vanilla slab; TS-compat path is live-confirmed history). Dripstone smoosh, redstone propagation, one-frame client placement flash: LIVE-only, logged.
+- **Evidence level: headless-green (95/95), needs live confirmation — NO exception.** The `−1.0` combine-vs-extend RED (`316720ea`) is still open and unregistered by design. Open Julia decisions carried forward + one new (overlay default on release jars) live in `HANDOFF.md`.
+- **Proof:** `./gradlew runGameTest` at HEAD `571c1bcb`: "All 95 required tests passed", BUILD SUCCESSFUL (multiple fresh runs).
+
+---
+
 ## 2026-07-02 — Convergence-session closeout on `main`: TS-compat revival + never-pop + ceiling-hung dy + useOn placement-path pins (9 local commits, 59/59)
 
 - **Branch:** `main` · **HEAD:** `0d992984` · **base:** `77a625ff` · **MC:** 1.21.11 · **9 commits ahead of origin, NOTHING pushed**

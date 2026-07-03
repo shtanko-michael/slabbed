@@ -1,5 +1,21 @@
 # Slabbed — Work Summary (latest)
 
+> **[Current status — 2026-07-02 update]** This file is the long-form feature history; the
+> "Current Status (0.1.1-alpha)" section below is a historical snapshot and is **stale**. For
+> where the `main` branch actually stands right now — HEAD, suite count, staged jar, open
+> decisions — read [`HANDOFF.md`](HANDOFF.md) (source of truth for *now*) and
+> [`SLABBED_SPINE.md`](SLABBED_SPINE.md) (history). As of HEAD `571c1bcb`: MC 1.21.11 / Fabric,
+> **95/95 gametests**, 31 commits ahead of origin, **nothing pushed**, staged as
+> `SLABBED TEST 13.jar`. Notable since this summary was last substantively written:
+> - **`/slabdy` debug tooling now ships in every jar** (never compiled out) with a passive
+>   UL-corner target-dy overlay ON by default — reverses the earlier "release-stripped" stance.
+> - **Never-pop / WYSIWYG hardening:** fences/walls/panes/gates, hoppers/chests/furnaces, and
+>   in-place transforms (grass→dirt) now hold their placed height; covered by an AUTO regression
+>   matrix (`NeverPopMatrixTest`, `StateChangeAnchorTest`, `BlockEntityNeverPopTest`).
+> - **Lowered redstone-torch particles** now follow the model (were emitting at grid height).
+> - **Permanent pre-release checklist:** [`RELEASE_REGRESSION_TRIGGERS.md`](RELEASE_REGRESSION_TRIGGERS.md)
+>   — the standard tricky triggers that regress on every port, tagged AUTO vs LIVE.
+
 ## Scope & Goals
 - Provide generic slab support so blocks/entities visually anchor to slab surfaces.
 - Remove collision offsets to avoid player clipping.
