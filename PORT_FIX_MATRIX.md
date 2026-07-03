@@ -5,6 +5,12 @@ loader/version fork. This is the permanent cross-branch map: which recurring fix
 present, absent, partial, or regressed on each active port line — so propagation is a
 lookup, not a re-investigation.
 
+**Companion:** [`DY_SPEC.md`](DY_SPEC.md) specifies the *correct* dy for each case
+(version-invariant) and `DySpecificationTest` enforces it. This matrix answers "which branch
+has which fix"; the spec answers "what is the fix supposed to produce". A port is correct
+(for the covered domain) iff it makes the spec test green — prove that headlessly before any
+live testing.
+
 **How to keep this current.** When you land a fix for one of the rows below on ANY branch,
 update that branch's column here (in the copy of this file on `main` — this file lives only
 on `main`; other branches don't need their own copy). When you survey a branch for a NEW
@@ -52,7 +58,7 @@ acting on an old row.
 | **D. state-change jitter guard** (in-place transform keeps lock) | ✅ `78ec0aa4` | ❌ | ❌ | 🔴 (unconditional clear) | ❌ | ✅ (relies on vanilla onRemove semantics) | ✅ | ✅ |
 | **E. triad: fence/wall/pane outline+raycast follow model** | ✅ `a76791e6` | ✅ | ✅ | ➖ (never lowers connection blocks visually at all — consistent, not broken) | ✅ | 🔴 (raycast=mixin, outline=event-hack, **collision stays vanilla always** — open design ruling, not shipped) | ✅ | ✅ |
 | **F. redstone-torch particles follow model (floor + WALL)** | ✅ **both** `a414ad3d` | ✅ both | ⚠️ neither (torch family mixins don't target redstone at all) | ⚠️ neither | ⚠️ floor only, wall unfixed | ❌ (mixins written, **not compiled** — see 🔴 below) | ⚠️ floor only, wall unfixed | ⚠️ floor only, wall unfixed |
-| **G. smoosh-under-TS: ceiling-hung decorations return flush, not +0.5** | 🔴 **BUG — confirmed live in source, see below** | ✅ | ✅ | ➖ (TS-object-lowering not built on this branch yet) | ✅ | ✅ (in code; unverified — no TS build for this MC version) | ✅ | ✅ |
+| **G. smoosh-under-TS: ceiling-hung decorations return flush, not +0.5** | ✅ `3d9be2e8` (was the inversion; now fixed + headless-pinned) | ✅ | ✅ | ➖ (TS-object-lowering not built on this branch yet) | ✅ | ✅ (in code; unverified — no TS build for this MC version) | ✅ | ✅ |
 | **H. DODO / world-hole guard (dual mod-id + opaque-cube)** | ✅ | ✅ | ✅ | ✅ | ✅ | ⚠️ (only a PowderSnow carve-out, not a generic opaque-cube guard; not TS-routed) | ✅ | ✅ |
 | **I. `/slabdy`-equivalent tooling actually reachable in-game** | ✅ always-ships, ON by default | ✅ (named differently) | ✅ | ✅ | 🔴 **written, never wired — `TargetDyOverlay.init()` is dead code** | ✅ (richest tooling lane per spine, but see build-exclusion note) | ✅ (`/slabdev debug on`) | ✅ (`/slabdev debug on`) |
 | **J. Named AUTO regression suite** (`RELEASE_REGRESSION_TRIGGERS.md` + `NeverPopMatrixTest`/`StateChangeAnchorTest`/`BlockEntityNeverPopTest`) | ✅ | ❌ | ⚠️ (coverage exists, not under these names/as a doc) | ❌ | ❌ | ❌ (own differently-shaped risk-checklist doc; no matching tests) | ⚠️ (strong folded-in coverage, no dedicated doc) | ⚠️ (strong folded-in coverage, no dedicated doc) |
@@ -87,16 +93,17 @@ not just what exists in `src/`. Add this as an explicit release-gate step (see R
 
 ---
 
-## The one inversion: main is behind its own ports on row G
+## The one inversion: main was behind its own ports on row G — NOW FIXED (`3d9be2e8`)
 
 Every other surveyed branch (TS-compat, clean-publish, NeoForge, 26.1.2, 26.2, and Forge
 1.20.1 in-code) independently arrived at "under a Terrain Slabs support, return flush" for
-ceiling-hung decorations. **`main` has not shipped that fix** — this session root-caused it
-(see [HANDOFF.md](HANDOFF.md) / [RELEASE_REGRESSION_TRIGGERS.md](RELEASE_REGRESSION_TRIGGERS.md) §3)
-but held off shipping because the gametest TS shim can't verify real-TS behavior headlessly.
+ceiling-hung decorations, but `main` had not shipped it. **Fixed this session** — and, crucially,
+the reason it was held before ("the gametest TS shim can't verify real-TS behavior headlessly")
+turned out to be wrong: the existing `TerrainSlabsTestShim` registers real `terrain_slabs:*`
+blocks, so the fix is now RED/GREEN-pinned headlessly through the actual `TerrainSlabsCompat`
+classification (`SmooshUnderTerrainSlabsTest`, spec row `CH-TS` in [DY_SPEC.md](DY_SPEC.md)).
 
-This survey now gives the exact confirmed root cause, with line numbers, so the fix is no
-longer speculative:
+The confirmed root cause, with line numbers:
 
 - `SlabSupport.java:805-833` (`ceilingHungDecorationDy`) — the first branch (line 808,
   `!CompatHooks.shouldSkipOffset(above)`) correctly SKIPS the lowered-support lanes under a TS
