@@ -40,20 +40,32 @@ predictions with reality — two predicted bugs did NOT reproduce (I do NOT ship
 - +0.5 ceiling reach-up DEPRECATED → everything hangs flush (`a05c52f8`, live-ruled). **Live-confirmed?** pending TEST 15 re-look.
 - Cantilever slab off a column/adjacency-lowered support (`5282ebca`, live-confirmed as fixed).
 - Candle/candle-cake particles follow the model (`11574591`, mixin-verified; rendered position still needs one live look).
-- **Connecting block (fence/pane/wall/gate) beside a lowered connecting block froze flat/detached** — new WYSIWYG bug found via screenshot+overlay, RED-proven and fixed (`e540ddba`). `isAdjacentToLoweredFullBlock`→`isAdjacentToLoweredSupport`, widened to accept connecting-structural neighbors AND subjects. **Live-verify on TEST 18.**
+- **Connecting block (fence/pane/wall/gate) beside a lowered connecting block froze flat/detached** — new WYSIWYG bug found via screenshot+overlay, RED-proven and fixed (`e540ddba`). `isAdjacentToLoweredFullBlock`→`isAdjacentToLoweredSupport`, widened to accept connecting-structural neighbors AND subjects. **Live-CONFIRMED on TEST 18** ("vanilla works normally now").
+- **Block entity (hopper/chest) beside a lowered block entity placed upward at vanilla height** — same disease, one category over (`8b485767`, RED-proven). Widened the same subject-gate + `isAdjacentToLoweredSupport` neighbor filter to admit `BlockEntityProvider`; also fixed the parallel placement-time anchor-qualifier (`qualifiesForAdjacentLoweredFullBlockAnchor`) so the persisted anchor matches. **Live-verify next test.**
+- **Up-face-edge slab remap silently combines an occupied neighbor** ("gap + ghost-face DODO depending on click angle") — root-caused against REAL vanilla bytecode (not memory) and fixed (`e0de19d4`, RED-proven). See L6 below for full scope + what's still unconfirmed.
 
 ## LIVE TEST 15 results (2026-07-03, second pass)
 - **Hopper stagger — RESOLVED live** (Julia: "hopper fixed"). L2 closed.
-- **Candle particles — still FAIL** (too high). Confirmed open (§2a). Not yet fixed.
-- **Cantilever slab placement — BROKE / regressed live** (Julia). See L4 below. **The reach-up
-  deprecation (`a05c52f8`) is PROVEN INNOCENT:** (1) it changed only `isLoweringTopLikeCeiling`,
+- **Candle particles — still FAIL** (too high at the time; fixed same session, see §2a). L3-adjacent, now resolved.
+- **Cantilever slab placement — BROKE / regressed live** (Julia). See L4 below (RESOLVED). **The
+  reach-up deprecation (`a05c52f8`) is PROVEN INNOCENT:** (1) it changed only `isLoweringTopLikeCeiling`,
   whose sole callers are the 3 ceiling-attached dy walks — no slab/placement caller; (2) A/B test —
   slab-cantilever dy is byte-identical with the deprecation ON vs OFF. This is a pre-existing bug
   (the recorder flagged it as `slabTopOnLoweredSupportDyLost` in the earlier session too).
 
+## LIVE TEST 18 results (2026-07-03, third pass)
+- **Connecting-block cantilever fix (`e540ddba`) — CONFIRMED** ("Vanilla works normally now").
+- **NEW: TS-slab cantilever placement** — "uses old broken logic, where placing another TS on top
+  of the other one creates a gap and ghost face DODO depending on the angle you click, different
+  angle will place the slab underneath that slab. Breaking causes popping upward." See L6.
+- **NEW: hopper horizontal-chain** — "a lowered chest with lowered hoppers next to it, the next
+  horizontally chained hopper places upward into vanilla." See L5 (RESOLVED, `8b485767`).
+
 | # | Bug | Tag | Status |
 |---|---|---|---|
-| ~~L4~~ | ~~Cantilever slab freezes FLAT off a column/adjacency-lowered support~~ — **FIXED (`5282ebca`, RED-proven).** Julia confirmed the terrain is dirt-stacked-on-dirt (bottom on a slab); the upper dirt is lowered by ADJACENCY (air below, beside lowered neighbors — `getYOffsetInner:941`, renders −0.5 with `anchor=none`). `isLoweredSideSlabSource` now treats a support as lowered when its own recursion-safe dy is negative (anchor/column/direct-custom) OR it is adjacency-lowered. | **RESOLVED (headless); LIVE-VERIFY** | Reproduced headlessly via the adjacency path (`CantileverProbeTest.cantileverOffAdjacencyLoweredFullBlock`), RED without fix / green with. The reach-up deprecation was PROVEN INNOCENT (A/B identical). Live-verify TEST 16: the exact terrain may combine lowering mechanisms — RED-proven for adjacency + extends to column/anchor, but confirm in-game. |
+| ~~L4~~ | ~~Cantilever slab freezes FLAT off a column/adjacency-lowered support~~ — **FIXED (`5282ebca`, RED-proven).** Julia confirmed the terrain is dirt-stacked-on-dirt (bottom on a slab); the upper dirt is lowered by ADJACENCY (air below, beside lowered neighbors — `getYOffsetInner:941`, renders −0.5 with `anchor=none`). `isLoweredSideSlabSource` now treats a support as lowered when its own recursion-safe dy is negative (anchor/column/direct-custom) OR it is adjacency-lowered. | **RESOLVED (headless); LIVE-VERIFIED** (TEST 18: "vanilla works normally now") | Reproduced headlessly via the adjacency path (`CantileverProbeTest.cantileverOffAdjacencyLoweredFullBlock`), RED without fix / green with. |
+| ~~L5~~ | ~~Block entity (hopper) horizontally chained beside a lowered block entity places upward~~ — **FIXED (`8b485767`, RED-proven).** Same disease as L1/connecting-block, one category over: `getYOffsetInner`'s cantilever-adjacency lane structurally excluded `BlockEntityProvider` as BOTH subject and neighbor. | **RESOLVED (headless); LIVE-VERIFY** | `BlockEntityCantileverTest` — chest+hopper chain reproduced RED (`got 0.0`) without the fix. Bonus: `qualifiesForBlockEntityLoweredAnchor` delegates to the same fixed `getYOffset`, so the PERSISTED anchor is correct too, verified directly. |
+| L6 | **TS-slab cantilever placement: "gap + ghost-face DODO depending on click angle; different angle places underneath; breaking pops upward."** ONE of these three symptoms is root-caused + fixed: the up-face-edge slab remap (`slabbed$inferLoweredSideFromUpFaceHit`, commit `80ac7737`) infers a horizontal side from an edge click, and when that side already holds a same-material slab, vanilla's `SlabBlock.getPlacementState` combines UNCONDITIONALLY (confirmed via real 1.21.11 bytecode) — the exact `same_cell_double_combine` mismatch the recorder already flags. Fixed `e0de19d4`, RED-proven via the real `useOnBlock` path. | **PARTIAL — 1 of 3 symptoms fixed** | **NOT YET independently traced with the same rigor:** (a) "different angle places the slab underneath" — not yet reproduced/traced to a specific code path; (b) "breaking causes popping upward" — likely a never-pop/anchor gap specific to TS-owned slabs (TS slabs are excluded from ordinary anchor lanes via `CompatHooks.shouldSkipOffset`?), not yet investigated. Do NOT assume the `e0de19d4` fix covers these — they need their own recorder-traced repro before touching code. |
 
 ---
 
@@ -76,7 +88,7 @@ particle spawn stays at grid height. Redstone torch (floor+wall) is fixed; these
 
 | # | Emitter | Tag |
 |---|---|---|
-| ~~2a~~ | ~~Candle + candle cake particles float~~ — **FIXED (`CandleParticleMixin`, pending commit).** `AbstractCandleBlock` covers both `CandleBlock`/`CandleCakeBlock` (neither overrides `randomDisplayTick`). Redirects the `spawnCandleParticles` call from inside the real particle-spawning offset dispatcher (yarn: `method_31611`, which — unlike `spawnCandleParticles` itself — has the real `BlockPos` in scope), adding `getVisualYOffset` to Y. | **RESOLVED (mixin-verified)** · `HEADLESS-ONLY` for the mixin-applies proof (122/122, server boot validates the exact target signature/injection point — would crash on a wrong intermediary name). The RENDERED particle position is `UNVERIFIED` (client-only, no gametest can assert it) — needs one live look. |
+| ~~2a~~ | ~~Candle + candle cake particles float~~ — **FIXED (`11574591`).** `AbstractCandleBlock` covers both `CandleBlock`/`CandleCakeBlock` (neither overrides `randomDisplayTick`). Redirects the `spawnCandleParticles` call from inside the real particle-spawning offset dispatcher (yarn: `method_31611`, which — unlike `spawnCandleParticles` itself — has the real `BlockPos` in scope), adding `getVisualYOffset` to Y. | **RESOLVED (mixin-verified)** · `HEADLESS-ONLY` for the mixin-applies proof (122/122, server boot validates the exact target signature/injection point — would crash on a wrong intermediary name). The RENDERED particle position is `UNVERIFIED` (client-only, no gametest can assert it) — needs one live look. |
 | 2b | ~~Campfire smoke/lava particles~~ — **REFUTED live (PASS).** Not a bug; removed. | — |
 | 2c | **Redstone ore** glow particles. | UNVERIFIED (not live-checked) |
 | 2d | **Zero headless coverage for particle offsets** exists at all — the redstone-torch fix and every sibling are CI-invisible (mutation of the particle dy is caught by NO test). | TEST-GAP (structural) |
