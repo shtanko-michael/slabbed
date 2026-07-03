@@ -38,6 +38,9 @@ predictions with reality — two predicted bugs did NOT reproduce (I do NOT ship
 - GH#22 curated-carrier TYPES (jukebox/crafting table/bookshelf/kelp) share −0.5 (`55c959a6`).
 - Fence-gate stepped-connection predicate (`55c959a6`).
 - +0.5 ceiling reach-up DEPRECATED → everything hangs flush (`a05c52f8`, live-ruled). **Live-confirmed?** pending TEST 15 re-look.
+- Cantilever slab off a column/adjacency-lowered support (`5282ebca`, live-confirmed as fixed).
+- Candle/candle-cake particles follow the model (`11574591`, mixin-verified; rendered position still needs one live look).
+- **Connecting block (fence/pane/wall/gate) beside a lowered connecting block froze flat/detached** — new WYSIWYG bug found via screenshot+overlay, RED-proven and fixed (`e540ddba`). `isAdjacentToLoweredFullBlock`→`isAdjacentToLoweredSupport`, widened to accept connecting-structural neighbors AND subjects. **Live-verify on TEST 18.**
 
 ## LIVE TEST 15 results (2026-07-03, second pass)
 - **Hopper stagger — RESOLVED live** (Julia: "hopper fixed"). L2 closed.
