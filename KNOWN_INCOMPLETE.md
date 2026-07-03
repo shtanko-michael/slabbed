@@ -37,6 +37,20 @@ predictions with reality — two predicted bugs did NOT reproduce (I do NOT ship
 - Row-G smoosh: full `isCeilingAttached` family under TS (`77f9b5b1`).
 - GH#22 curated-carrier TYPES (jukebox/crafting table/bookshelf/kelp) share −0.5 (`55c959a6`).
 - Fence-gate stepped-connection predicate (`55c959a6`).
+- +0.5 ceiling reach-up DEPRECATED → everything hangs flush (`a05c52f8`, live-ruled). **Live-confirmed?** pending TEST 15 re-look.
+
+## LIVE TEST 15 results (2026-07-03, second pass)
+- **Hopper stagger — RESOLVED live** (Julia: "hopper fixed"). L2 closed.
+- **Candle particles — still FAIL** (too high). Confirmed open (§2a). Not yet fixed.
+- **Cantilever slab placement — BROKE / regressed live** (Julia). See L4 below. **The reach-up
+  deprecation (`a05c52f8`) is PROVEN INNOCENT:** (1) it changed only `isLoweringTopLikeCeiling`,
+  whose sole callers are the 3 ceiling-attached dy walks — no slab/placement caller; (2) A/B test —
+  slab-cantilever dy is byte-identical with the deprecation ON vs OFF. This is a pre-existing bug
+  (the recorder flagged it as `slabTopOnLoweredSupportDyLost` in the earlier session too).
+
+| # | Bug | Tag | Status |
+|---|---|---|---|
+| L4 | **Cantilever slab freezes FLAT off a column/terrain-lowered support.** A slab placed against the side of a full block that is lowered via its own COLUMN or terrain stack (recorder: dirt at `-0.5`, `anchor=none`, `below=dirt(-0.5)`) reads dy 0.0 → `freezeLoweredOnPlace` locks it flat → "0.5 too high". `isLoweredSideSlabSource` only detects a support lowered by a DIRECT slab-below / anchor / direct-custom, not one lowered via its column. | BUG (pre-existing) / **BLOCKED-on-repro** | **Could NOT reproduce headlessly:** a full block on a lowered full block renders 0.0 in a clean world (with AND without the deprecation), yet the live terrain shows it at −0.5. The exact terrain-lowering mechanism is unknown → need the live build steps (how is the lowered-dirt terrain created — each block placed-lowered? on TS? adjacency?) OR a recorder rule that captures the support's lowering-source at placement, before shipping a fix. Candidate fix (UNVERIFIED): make `isLoweredSideSlabSource` treat any support with `loweredFullBlockUndersideSupportDy(...) < 0` as a lowered source. |
 
 ---
 
