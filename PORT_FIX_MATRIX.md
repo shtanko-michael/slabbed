@@ -58,7 +58,7 @@ acting on an old row.
 | **D. state-change jitter guard** (in-place transform keeps lock) | ✅ `78ec0aa4` | ❌ | ❌ | 🔴 (unconditional clear) | ❌ | ✅ (relies on vanilla onRemove semantics) | ✅ | ✅ |
 | **E. triad: fence/wall/pane outline+raycast follow model** | ✅ `a76791e6` | ✅ | ✅ | ➖ (never lowers connection blocks visually at all — consistent, not broken) | ✅ | 🔴 (raycast=mixin, outline=event-hack, **collision stays vanilla always** — open design ruling, not shipped) | ✅ | ✅ |
 | **F. redstone-torch particles follow model (floor + WALL)** | ✅ **both** `a414ad3d` | ✅ both | ⚠️ neither (torch family mixins don't target redstone at all) | ⚠️ neither | ⚠️ floor only, wall unfixed | ❌ (mixins written, **not compiled** — see 🔴 below) | ⚠️ floor only, wall unfixed | ⚠️ floor only, wall unfixed |
-| **G. smoosh-under-TS: ceiling-hung decorations return flush, not +0.5** | ✅ `3d9be2e8` (was the inversion; now fixed + headless-pinned) | ✅ | ✅ | ➖ (TS-object-lowering not built on this branch yet) | ✅ | ✅ (in code; unverified — no TS build for this MC version) | ✅ | ✅ |
+| **G. smoosh-under-TS: ceiling-attached blocks return flush, not +0.5** | ✅ `3d9be2e8`+`77f9b5b1` (full `isCeilingAttached` family; see ⚠️G below) | ⚠️? | ⚠️? | ➖ (TS-object-lowering not built on this branch yet) | ⚠️? | ⚠️? (in code; unverified — no TS build for this MC version) | ⚠️? | ⚠️? |
 | **H. DODO / world-hole guard (dual mod-id + opaque-cube)** | ✅ | ✅ | ✅ | ✅ | ✅ | ⚠️ (only a PowderSnow carve-out, not a generic opaque-cube guard; not TS-routed) | ✅ | ✅ |
 | **I. `/slabdy`-equivalent tooling actually reachable in-game** | ✅ always-ships, ON by default | ✅ (named differently) | ✅ | ✅ | 🔴 **written, never wired — `TargetDyOverlay.init()` is dead code** | ✅ (richest tooling lane per spine, but see build-exclusion note) | ✅ (`/slabdev debug on`) | ✅ (`/slabdev debug on`) |
 | **J. Named AUTO regression suite** (`RELEASE_REGRESSION_TRIGGERS.md` + `NeverPopMatrixTest`/`StateChangeAnchorTest`/`BlockEntityNeverPopTest`) | ✅ | ❌ | ⚠️ (coverage exists, not under these names/as a doc) | ❌ | ❌ | ❌ (own differently-shaped risk-checklist doc; no matching tests) | ⚠️ (strong folded-in coverage, no dedicated doc) | ⚠️ (strong folded-in coverage, no dedicated doc) |
@@ -117,6 +117,23 @@ The confirmed root cause, with line numbers:
   `isCeilingAttached(cur)` each iteration (see NeoForge `SlabSupport.java:669`, 26.2
   `SlabSupport.java` lines ~2037-2044 for the exact shape). This is a small, surgical,
   low-risk change — the cheapest concrete port-back candidate this survey found.
+
+### ⚠️G — the fix was HALF-complete on main, and the other branches are UNVERIFIED for the same trap
+
+An adversarial review of main's first fix (`3d9be2e8`) found it guarded only ONE of the three
+dy-computing ceiling walks — `ceilingHungDecorationDy`, reached solely by the "always-hung"
+family (roots/blossom/sign/moss). Hanging **lanterns, Y-axis chains, pointed dripstone, cave
+vines, top-half trapdoors, bells/levers/buttons** route through `getYOffsetInner`'s two OTHER
+ceiling walks, which were still unguarded — so they kept smooshing, while the hanging-roots-only
+test stayed green. Completed on main by `77f9b5b1` (single `isLoweringTopLikeCeiling` invariant at
+all three walks; `SmooshUnderTerrainSlabsTest` now covers lantern/chain/dripstone under TS TOP+DOUBLE).
+
+**Cross-branch implication (why every other G cell is now `⚠️?`):** the earlier survey marked those
+branches `✅` for G by finding the guard on their `ceilingHungDecorationDy`-equivalent walk. It did
+NOT verify their `getYOffsetInner` ceiling walks. If those branches copied the same one-walk shape,
+they have the identical half-fix — lanterns/chains/dripstone still smoosh under TS. **Re-survey the
+`getYOffsetInner` ceiling walks (not just the always-hung walk) on every branch before trusting the
+G column.** This is itself an instance of failure mode #1 propagating with a blind spot baked in.
 
 ---
 
