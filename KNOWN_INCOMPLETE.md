@@ -10,6 +10,29 @@ Legend: **BUG** = confirmed wrong behavior · **UNVERIFIED** = can't be proven h
 
 ---
 
+## LIVE TEST 14 results (2026-07-03) — ground truth vs the headless audit
+
+Julia live-tested `SLABBED TEST 14` with real Terrain Slabs 3.2.0. This RECONCILES the audit's
+predictions with reality — two predicted bugs did NOT reproduce (I do NOT ship fixes for them):
+
+| Audit said | Live result | Action |
+|---|---|---|
+| 1b fence-gate flush guard would pop | **PASS live** (gate does not pop) | Predicted bug REFUTED live — the deferred fix is NOT needed. Keep unshipped. Vindicates not shipping an unproven change. |
+| 1c dirt→farmland jitters | **PASS live** (hoe-tilling holds) | Predicted bug REFUTED live — no fix needed. |
+| 2a candle particles float | **FAIL live** (too high) | CONFIRMED — see §2a. |
+| 2b campfire particles float | **PASS live** | Predicted bug REFUTED — campfire fine. Remove from §2. |
+
+**NEW confirmed live bugs (were NOT in the headless audit — the recorder had data but no rule, see
+`RECORDER_REVIEW.md`):**
+
+| # | Bug | Tag | Notes |
+|---|---|---|---|
+| L1 | **Ceiling-attached objects (lantern / pointed dripstone / chain) SMOOSH UP (+0.5) under a lowered VANILLA top slab.** The always-hung family (roots/blossom/sign/moss) correctly hangs flush (0.0) under the same slab; the other `isCeilingAttached` objects get +0.5 via the `getYOffsetInner` ceiling walk. Works FLUSH under TS (the row-G fix). | BUG / **DESIGN** | Julia: "hanging things on vanilla slabs needs an overall review pass." **CONFLICTS with prior ruling** that chain reach-up +0.5 into a lowered top slab is *intentional* ceiling-mount geometry (memory `slabbed-forge-1201-chain-reach-up-intentional`). MUST confirm the intended behavior before patching — do not guess. Recorder data: `dripstone visualDy=0.500 above=birch_slab(aboveDy=-0.5) ×25`. |
+| L2 | **Hopper stack STAGGERS:** hoppers in one stack land at mixed heights — recorder shows the same stack with `anchor=ANCHORED vdy=-0.5`, `anchor=none vdy=-0.5`, AND `anchor=FROZEN-FLAT vdy=0.0` frames. The freeze-on-place captures inconsistent flat-vs-lowered states within a BE stack. | BUG | Needs investigation of the freeze/anchor decision for block entities stacked on each other. |
+| L3 | **Placement "snap": a block placed on a TS surface renders at grid for ~1 frame, then drops to the lowered position.** "Snaps are illegal." Client placement-prediction gap. Recorder captured a related `slabTopOnLoweredSupportDyLost ×2` (a slab placed on a lowered support lost its lowered dy). | BUG (client) | Previously dismissed as "irreducible one-frame transient" — Julia rejects that framing. Needs a client placement-prediction dy hook. Not headless-detectable (see RECORDER_REVIEW M3). |
+
+---
+
 ## Fixed + RED-proven this session (for contrast — these are NOT open)
 - Row-G smoosh: full `isCeilingAttached` family under TS (`77f9b5b1`).
 - GH#22 curated-carrier TYPES (jukebox/crafting table/bookshelf/kelp) share −0.5 (`55c959a6`).
@@ -36,9 +59,9 @@ particle spawn stays at grid height. Redstone torch (floor+wall) is fixed; these
 
 | # | Emitter | Tag |
 |---|---|---|
-| 2a | **Candle + candle cake** (`AbstractCandleBlock.spawnCandleParticles`) — smoke + small-flame float above the wick. | UNVERIFIED · designed: `@Mixin(AbstractCandleBlock)` redirect mirroring the torch mixin. |
-| 2b | **Campfire** smoke/lava particles. | UNVERIFIED |
-| 2c | **Redstone ore** glow particles. | UNVERIFIED |
+| 2a | **Candle + candle cake** (`AbstractCandleBlock.spawnCandleParticles`) — smoke + small-flame float above the wick. **CONFIRMED live (FAIL, too high).** | BUG · designed: `@Mixin(AbstractCandleBlock)` redirect mirroring the torch mixin (client-render, so ships UNVERIFIED-by-CI). |
+| 2b | ~~Campfire smoke/lava particles~~ — **REFUTED live (PASS).** Not a bug; removed. | — |
+| 2c | **Redstone ore** glow particles. | UNVERIFIED (not live-checked) |
 | 2d | **Zero headless coverage for particle offsets** exists at all — the redstone-torch fix and every sibling are CI-invisible (mutation of the particle dy is caught by NO test). | TEST-GAP (structural) |
 
 ## 3. Test-coverage gaps (behavior likely correct; proof missing — narrow tests)
