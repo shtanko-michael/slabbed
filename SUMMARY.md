@@ -1,18 +1,30 @@
 # Slabbed — Work Summary (latest)
 
-> **[Current status — 2026-07-02 update]** This file is the long-form feature history; the
+> **[Current status — 2026-07-04 update]** This file is the long-form feature history; the
 > "Current Status (0.1.1-alpha)" section below is a historical snapshot and is **stale**. For
 > where the `main` branch actually stands right now — HEAD, suite count, staged jar, open
 > decisions — read [`HANDOFF.md`](HANDOFF.md) (source of truth for *now*) and
-> [`SLABBED_SPINE.md`](SLABBED_SPINE.md) (history). As of HEAD `571c1bcb`: MC 1.21.11 / Fabric,
-> **95/95 gametests**, 31 commits ahead of origin, **nothing pushed**, staged as
-> `SLABBED TEST 13.jar`. Notable since this summary was last substantively written:
-> - **`/slabdy` debug tooling now ships in every jar** (never compiled out) with a passive
->   UL-corner target-dy overlay ON by default — reverses the earlier "release-stripped" stance.
+> [`SLABBED_SPINE.md`](SLABBED_SPINE.md) (history). As of HEAD `d16a5944`: MC 1.21.11 / Fabric,
+> **141/141 gametests**, staged as `SLABBED TEST 23.jar`. Notable since this summary was last
+> substantively written:
+> - **A multi-round live-test loop (TEST 14→23)** fixed a WYSIWYG connecting-block bug (fence/pane
+>   beside a lowered one going flat/detached), a hopper horizontal-chain placement bug, two
+>   independent triggers of a slab up-face-edge silent-combine bug, a Terrain-Slabs-slab chain
+>   losing its anchor when broken, a see-through world-hole cull mitigation that missed the mod's
+>   own core feature (plain anchored dirt on a vanilla slab, not just Terrain Slabs), and a slab
+>   resting vertically on a lowered slab never being anchored (would pop when its support broke).
+>   Full detail in [`KNOWN_INCOMPLETE.md`](KNOWN_INCOMPLETE.md) (L4-L8) and
+>   [`SLABBED_SPINE.md`](SLABBED_SPINE.md).
+> - **A mandatory verification protocol** was built mid-arc after two "declared fixed, still
+>   broken" rounds — [`VERIFICATION_PROTOCOL.md`](VERIFICATION_PROTOCOL.md) + RULES §21 — and is
+>   now standing process for this project, not a one-off.
+> - **`/slabdy` debug tooling ships in every jar** (never compiled out) with a passive UL-corner
+>   target-dy overlay ON by default — reverses the earlier "release-stripped" stance.
 > - **Never-pop / WYSIWYG hardening:** fences/walls/panes/gates, hoppers/chests/furnaces, and
->   in-place transforms (grass→dirt) now hold their placed height; covered by an AUTO regression
+>   in-place transforms (grass→dirt) hold their placed height; covered by an AUTO regression
 >   matrix (`NeverPopMatrixTest`, `StateChangeAnchorTest`, `BlockEntityNeverPopTest`).
-> - **Lowered redstone-torch particles** now follow the model (were emitting at grid height).
+> - **Lowered redstone-torch AND candle particles** now follow the model (were emitting at grid
+>   height).
 > - **Permanent pre-release checklist:** [`RELEASE_REGRESSION_TRIGGERS.md`](RELEASE_REGRESSION_TRIGGERS.md)
 >   — the standard tricky triggers that regress on every port, tagged AUTO vs LIVE.
 

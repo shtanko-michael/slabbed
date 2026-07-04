@@ -10,6 +10,59 @@
 
 ---
 
+## 2026-07-04 — Live-test feedback loop (TEST 14→23) + mandatory verification protocol on `main` (26 commits, 141/141)
+
+- **Branch:** `main` · **HEAD:** `d16a5944` · **base:** `18e3d7ab` · **MC:** 1.21.11 · pushed to
+  `origin/main` (see push/tag note below — if absent, this session's push had not landed yet)
+  · **staged jar:** `SLABBED TEST 23.jar`.
+- A multi-round live-test loop: Julia staged jars `SLABBED TEST 14` through `23` in sequence,
+  reporting bugs from screenshots/video plus a `/slabdy record` recorder log
+  (`live-cursor-recorder/session.jsonl`) after each round. Every finding was root-caused from the
+  actual recorder trace or real vanilla bytecode (never guessed), fixed RED-first, and re-staged.
+  Full per-bug detail lives in `KNOWN_INCOMPLETE.md` L4-L8; this entry is the summary.
+- **Fixes, in order:** deprecated the +0.5 ceiling reach-up (`a05c52f8`, chains/lanterns hang
+  flush by Julia's live ruling); cantilever slab off a column/adjacency-lowered support no longer
+  freezes flat (`5282ebca`, L4); candle/candle-cake particles follow the model (`11574591`); a
+  connecting block (fence/wall/pane/gate) placed beside an EXISTING lowered one now inherits its
+  dy instead of going flat/detached (`e540ddba` — the reported "glass pane WYSIWYG violation");
+  a block entity horizontally chained beside a lowered block entity no longer places upward at
+  vanilla height (`8b485767`, L5 — the reported hopper-chain bug); the up-face-edge slab-placement
+  remap no longer silently combines an occupied neighbor (`e0de19d4`, L6a-i) — and, found live on
+  a LATER jar after that was declared fixed, a SECOND independent trigger for the identical visible
+  symptom via vanilla's own `canReplaceExisting` resolution on an empty neighbor (`6edc33cc`,
+  L6a-ii); a TS-owned slab's persisted anchor was never consulted by the top-level skip-offset
+  gate, so breaking one link of a lowered TS-slab chain popped the far slab (`ecdf8931`, L6b — the
+  reported "breaking middle slab pops the other one up"); the see-through world-hole ("DODO") cull
+  mitigation only recognized Terrain-Slabs-owned lowering, missing the mod's own core feature
+  (plain anchored full block on a vanilla slab) — widened while preserving its deliberate O(1)
+  performance profile (`dde03483`, L7, **flagged UNVERIFIED under Sodium specifically**); and a
+  slab resting VERTICALLY on a lowered TOP/DOUBLE slab support was never anchored — only
+  horizontal neighbor relationships had an anchor lane — fixed by unifying the anchor-eligibility
+  check with the existing live-lowering-source check (`6cfc1ccd`, L8, reported as "pop upon
+  breaking at the end"; proven — not assumed — to also close a separately-flagged
+  `loweredDyLostAfterDoubleTarget` recorder finding for TS-owned slabs).
+- **Process failure and correction, mid-arc:** Julia, after two "declared fixed, still broken"
+  rounds, gave an explicit, emphatic directive: over-claiming is unacceptable, adopt skepticism at
+  all times. Built [`VERIFICATION_PROTOCOL.md`](VERIFICATION_PROTOCOL.md) + RULES §21 in response
+  — 6 mandatory gates (enumerate the full domain, sweep every shared-predicate call site, no green
+  trusted until seen RED, adversarial pass by default, never over-claim / tag every claim's scope,
+  end with a completeness critic) — then retroactively re-audited every fix so far assuming each
+  was half-done. L6a-ii and L7 exist BECAUSE of that re-audit (L6a-ii was found by a live
+  recorder sweep hunting for a third combine trigger; L7 was found by testing — and refuting —
+  the assumption that all DODO hits were downstream of the L6 combine bug).
+- **Proof:** `./gradlew runGameTest` — 141/141 green at HEAD. Every fix in this arc has a RED-first
+  gametest proving the exact pre-fix failure (via `git stash` neuter-and-restore), except the
+  particle fix (mixin-wiring proof only, rendered position is client-only) and the L7 Sodium
+  question (logic proven, pixels not). Live confirmation: L1-L7 have at least one live round on a
+  real jar; **L8 does not yet** — it shipped at the end of this arc as `SLABBED TEST 23.jar`.
+- **Context, for whoever reads this later:** this was a hard session. Julia lost confidence in the
+  project's overall state mid-arc, partly from unrelated evidence (the 1.20.1 Forge port and this
+  1.21.11 line both showing real breakage on live testing after being claimed close to done
+  elsewhere). That is a fair reaction to the over-claiming failures this entry documents — take it
+  as a standing reason to keep every claim in this repo calibrated, not as something to argue past.
+
+---
+
 ## 2026-07-02 — `/slabdy` always-ship revival + overnight cohesion pass on `main`: never-pop matrix + 5 WYSIWYG fixes (21 local commits, 95/95)
 
 - **Branch:** `main` · **HEAD:** `571c1bcb` · **base:** `da6b798e` (convergence-session close) · **MC:** 1.21.11 · **31 commits ahead of origin, NOTHING pushed** · **staged jar:** `SLABBED TEST 13.jar`.

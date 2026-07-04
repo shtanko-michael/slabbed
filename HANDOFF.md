@@ -7,27 +7,78 @@
 
 - **Branch:** `main` (Julia's PRIMARY worktree — this checkout IS main)
 - **Worktree:** `/Users/joolmac/CascadeProjects/Slabbed`
-- **HEAD:** `18e3d7ab` = last code/behavior commit (dy spec test); docs commits sit on top
-  (run `git rev-parse --short HEAD` for the exact tip).
+- **HEAD:** `d16a5944` (run `git rev-parse --short HEAD` for the exact tip).
 - **Minecraft:** 1.21.11 · **Loader:** Fabric · **Java:** 21
 - **Version string in tree:** `mod_version=0.3.0-beta.2` (unchanged — see Julia decision Q2)
-- **36 commits ahead of `origin/main`. NOTHING PUSHED** — every commit is LOCAL ONLY.
-- **Latest staged jar:** `SLABBED TEST 13.jar` (Modrinth jar-swap profile, Slabbed + Terrain
-  Slabs; older `SLABBED TEST N` jars disabled, not deleted). NOTE: TEST 13 predates the row-G
-  smoosh fix + the dy spec — re-stage before the next live pass if smoosh-under-TS is on the list.
+- **Pushed to `origin/main`** (was 61 commits local-only through `d16a5944`; see spine for the
+  push date/tag). If this line still says "local only," the push described in the spine entry
+  below did not happen yet — check `git status` / `git log origin/main..HEAD` before trusting it.
+- **Latest staged jar:** `SLABBED TEST 23.jar` (Modrinth jar-swap profile, Slabbed + Terrain
+  Slabs; older `SLABBED TEST N` jars disabled, not deleted). Not yet live-confirmed by Julia.
 
-## Status: headless-green (107/107), needs live confirmation
+## Status: headless-green (141/141), needs live confirmation of the newest fixes
 
-Full suite at HEAD: **107/107 gametests green** (`./gradlew runGameTest`, fresh, multiple runs).
-Tree clean. **No commit from this session is live-confirmed** — every behavior fix is
-headless-green and needs Julia's Modrinth jar-swap pass. Particle work is client-render (headless
-proves the math, the rendered result needs Julia's eyes). Smoosh-under-TS is **no longer in that
-bucket** — it is headless-pinned through the real TS classification (see below).
+Full suite at HEAD: **141/141 gametests green** (`./gradlew runGameTest`, fresh, multiple runs).
+Tree clean. Everything through `SLABBED TEST 22` has been through at least one live Modrinth
+jar-swap pass (see the LIVE TEST results in `KNOWN_INCOMPLETE.md` — L1 through L7 all have a live
+round). **The L8 vertical slab-on-slab anchor fix (`6cfc1ccd`, this session's last fix) is
+headless-only — not yet live-confirmed.** Particle work (candle particles, `11574591`) is
+client-render — headless proves the mixin wiring, the rendered position needs Julia's eyes.
 
-Suite count lineage: 59 (convergence close, `0d992984`) → 95 (overnight cohesion) → **107**
-(this turn: +4 `SmooshUnderTerrainSlabsTest`, +8 `DySpecificationTest`).
+Suite count lineage: 59 (convergence close) → 95 (overnight cohesion) → 107 (dy spec + smoosh-TS)
+→ **141** (this arc: +2 connecting-block/BE cantilever, +3 up-face-edge combine guard, +2
+TS-chain-anchor, +3 slab-height-step-cull, +4 vertical-slab-anchor).
 
-## This session's commits (2026-07-02 `/slabdy` revival + overnight cohesion, `da6b798e..571c1bcb`)
+## Session arc since HANDOFF was last accurate (`18e3d7ab..d16a5944`, 26 commits)
+
+This covers a multi-round live-test feedback loop: Julia staged `SLABBED TEST 14` through
+`SLABBED TEST 23` in sequence, reporting bugs from screenshots/video and a `/slabdy record`
+recorder log after each round; each finding was root-caused from the recorder trace (not
+guessed), fixed RED-first, and re-staged. **Full detail — including two "over-claimed fixed, a
+second independent trigger existed" corrections and the exhaustive live-recorder sweep that
+found nothing further — lives in [`KNOWN_INCOMPLETE.md`](KNOWN_INCOMPLETE.md) under L4-L8.**
+Summary only, oldest first:
+
+- `a05c52f8` deprecate the +0.5 ceiling reach-up — everything ceiling-hung now sits flush
+  (Julia's live ruling on chain/lantern clipping).
+- `5282ebca` **L4** — cantilever slab off a column/adjacency-lowered support no longer freezes
+  FLAT at placement.
+- `11574591` lowered candle/candle-cake particles now follow the model (were at grid height).
+- `e540ddba` **connecting-block WYSIWYG fix** — a fence/wall/pane/gate placed beside an
+  EXISTING lowered connecting block now inherits its dy instead of freezing flat/detached (this
+  is the fix behind Julia's reported "glass pane placed against lowered glass pane went
+  vanilla/detached" bug).
+- `8b485767` **L5** — block entity (hopper/chest) horizontally chained beside a lowered block
+  entity no longer places upward at vanilla height.
+- `e0de19d4` **L6a-i** — up-face-edge slab remap no longer silently combines an OCCUPIED
+  neighbor into a double.
+- `ecdf8931` **L6b** — TS-slab anchor was never consulted by the top-level `shouldSkipOffset`
+  gate; breaking one link of a lowered TS-slab chain no longer pops the far slab.
+- `6edc33cc` **L6a-ii** — a SECOND, independent trigger for the same visible symptom (up-face-edge
+  click with an EMPTY neighbor still combines the clicked slab itself, via vanilla's
+  `ItemPlacementContext` resolving `canReplaceExisting` on the target). Found live on TEST 20
+  AFTER L6a-i was declared fixed — see the ledger's explicit over-claim correction.
+- `dde03483` **L7** — the see-through world-hole ("DODO") cull mitigation only recognized
+  Terrain-Slabs-owned lowering; a live sweep found 83/140 DODO hits were plain anchored dirt on a
+  VANILLA slab (this mod's own core feature) with zero TS involvement. Widened to also recognize
+  a plain anchored opaque full cube, preserving the function's deliberate O(1) performance profile
+  (an `isAnchored` set lookup, not a `getYOffset` column walk). **Flagged UNVERIFIED under
+  Sodium specifically** — the mixin targets Indigo's render-info class by name; whether Sodium's
+  FRAPI-compat path is hit by the same class name was not checked live.
+- `6cfc1ccd` **L8** — a slab resting VERTICALLY on a lowered TOP/DOUBLE slab support was never
+  anchored (only horizontal neighbor relationships had an anchor lane). Live-reported as "pop
+  upon breaking at the end" on a vertical slab tower. Proven to also close the separately-flagged
+  `loweredDyLostAfterDoubleTarget` recorder finding (a TS-owned slab placed on an anchored TS
+  DOUBLE slab) — same root cause, verified with a dedicated TS-flavored test, not assumed.
+
+**Also this arc:** built the permanent verification protocol Julia mandated after an "I've made a
+LOT of critical failures" review — [`VERIFICATION_PROTOCOL.md`](VERIFICATION_PROTOCOL.md) + RULES
+§21 (6 gates: enumerate the full domain, sweep every call site, no green trusted until seen RED,
+adversarial pass by default, never over-claim, completeness critic). Applied retroactively to
+every fix in this arc, which is why two of them (L6a-ii, L7) exist as corrections of earlier
+"done" claims rather than being caught the first time.
+
+## Prior session (2026-07-02 `/slabdy` revival + overnight cohesion, `da6b798e..571c1bcb`)
 
 Grouped (21 commits). Each fix is an atomic commit, RED-first where a behavior changed, each
 proven by a fresh full suite at its HEAD.
@@ -160,26 +211,39 @@ intent-mixin remap to any lowered dy. `UseOnCombineVsExtendPlacementTest` must s
    f7 hoist `CompatHooks` `isModLoaded` to a static `TS_LOADED` (MUST cover `MOD_ID || LEGACY_MOD_ID`);
    f8 absent-marker cache in `SlabbedAuditBridge`.
 
-## Live-test checklist for `SLABBED TEST 13.jar` (Modrinth jar-swap; REAL `terrain_slabs` 3.x)
+## Live-test checklist for `SLABBED TEST 23.jar` (Modrinth jar-swap; REAL `terrain_slabs` 3.x)
 
-**New this session (the overnight fixes — rebuild the video fixtures):**
-1. **Fence/wall/gate never-pop** (`1dc94f31`): place a fence/gate lowered on a slab, change a
-   neighbor → it must STAY, no pop between −0.5 and 0.0. Place one FLAT → a slab added under/beside
-   can't pull it down.
-2. **Fence outline + raycast follow the model** (`a76791e6`): the selection box and where the
-   crosshair actually targets sit at the SAME lowered height as the rendered fence.
-3. **Grass→dirt jitter** (`78ec0aa4`): grow a grass tower, let it convert to dirt → no dy jitter
-   on the conversion.
-4. **Hopper/chest/furnace snap** (`7f213cb1`): place a hopper lowered on a slab, edit the column
-   below → it must NOT snap. Hanging signs still FOLLOW (excluded from the lock).
-5. **Redstone-torch particles** (`a414ad3d`): look at a lowered redstone torch → the dust
-   particles sit on the head, not at grid height.
+**New this arc, not yet live-confirmed — priority for the next pass:**
+1. **Vertical slab-on-slab anchor (`6cfc1ccd`, L8):** build a vertical tower of 2-3 slabs, each
+   resting on a lowered/anchored slab below. Break the bottom or middle one — the slab(s) above
+   must NOT pop back to flush. This only covers placements made AFTER this fix ships — re-place
+   any tower you built on an older test jar to actually exercise it.
+2. **Place a slab on an already-lowered DOUBLE slab** (vanilla or Terrain Slabs) — should sit at
+   −0.5, not vanilla height (closes the `loweredDyLostAfterDoubleTarget` recorder finding).
+3. **DODO/world-hole cull fix (`dde03483`, L7):** look at the seam between a plain anchored dirt
+   block (on a vanilla slab, NOT Terrain Slabs) and an adjacent flush block from a few angles —
+   confirm no see-through hole. **This is the one to watch for a false "fixed" if Julia is running
+   Sodium** — the mitigation is unverified against Sodium's own FRAPI-compat render path.
+4. **Up-face-edge combine guards, both triggers (`e0de19d4` + `6edc33cc`, L6a):** click near the
+   TOP edge of a lowered slab pointing at a slab-shaped neighbor, from a few angles — must place a
+   new adjacent slab, never silently combine the existing one into a double.
+5. **TS-slab chain anchor (`ecdf8931`, L6b):** build a horizontal chain of lowered TS slabs, break
+   one link in the middle — the far slab must NOT pop up.
+6. **Connecting-block WYSIWYG (`e540ddba`):** place a fence/wall/pane/gate directly beside an
+   EXISTING lowered one (air below both) — the new one must inherit the lowered height, not sit
+   flat/detached.
+7. **Block-entity horizontal chain (`8b485767`, L5):** a lowered chest with a lowered hopper beside
+   it, chain another hopper further along — it must place lowered, not upward at vanilla height.
+8. **Candle particles (`11574591`):** light a lowered candle/candle cake — smoke particles sit at
+   the candle's rendered height, not grid height.
 
-**Carried forward (convergence-session behaviors, still needing a live look):**
-6. TS compat active under the modern id; no world-hole DODOs; powder snow flush; veg smoosh guard
-   flush at −0.5; NEVER-POP flat (log/stone placed flat stays flat under a later slab);
-   side-contagion clean; ceiling hangers stay flush; chains still reach up +0.5 by design; TOP
-   slab on terrain still −1.0 flush after freeze.
+**Carried forward (already live-confirmed at least once — regression-watch only):**
+9. TS compat active under the modern id; powder snow flush; veg smoosh guard flush at −0.5;
+   NEVER-POP flat (log/stone placed flat stays flat under a later slab); side-contagion clean;
+   ceiling hangers stay flush; chains still reach up +0.5 by design (deprecated `a05c52f8` for
+   general ceiling-hung reach-up, but chains keep their own hanger-follow lane — re-confirm this
+   didn't regress); TOP slab on terrain still −1.0 flush after freeze; cantilever slab off a
+   column/adjacency-lowered support (L4); hopper stagger (L2, historical).
 
 **Known-BAD (documents the open −1.0 gap, `316720ea` — expected until fixed):** vanilla TOP slab
 on a TS bottom (visual −1.0), side-click its visible geometry → COMBINES to a double AND the floor
@@ -191,7 +255,7 @@ positives after the detector cleanup.
 
 ## Build / test
 
-- Gametests: `./gradlew runGameTest` → expect `All 95 required tests passed`.
+- Gametests: `./gradlew runGameTest` → expect `All 141 required tests passed`.
 - The RED diagnostic `UseOnMinusOneLoweredCombineVsExtendRedTest` compiles with the suite but is
   NOT in the fabric-gametest entrypoints — registering it on current HEAD FAILS by design.
 - Dev client: `./gradlew runClient` (staged TS jar in `run/mods/` is LEGACY 2.2.5 — modern-id
