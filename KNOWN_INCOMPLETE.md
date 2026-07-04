@@ -359,6 +359,44 @@ change there risks regressing L6b (TS-chain-anchor), L7 (world-hole), and the co
 behavior. Needs its own RED repro + a full L6b/L7/L8/DySpec regression pass before shipping, per
 VERIFICATION_PROTOCOL G3. **Real, scoped, deferred — not guessed at.** | BUG (probe-confirmed, deferred) |
 
+### L12 — RESOLVED (GH#24): a slab's OWN face toward a lowered full block was never covered by the L7 step-cull mitigation
+
+GitHub issue [#24](https://github.com/peetsamods/slabbed/issues/24), reported 2026-06-25, no
+labels/tags, had a single comment from Julia (June 25) promising to look into it — otherwise
+untouched until this pass. "Invisible side faces of top slabs when placed mid air next to a full
+block that is placed on top of a bottom slab."
+
+**Root cause, confirmed via two throwaway probes (both removed after use):** `isSlabHeightStepFace`
+(L7's see-through-hole mitigation) gates its SUBJECT and NEIGHBOUR on `state.isOpaqueFullCube()`.
+A DOUBLE slab satisfies this (probe: `doubleOpaqueFullCube=true`) but a BOTTOM or TOP slab never
+does (probe: `bottomOpaqueFullCube=false topOpaqueFullCube=false`) — so a slab's own face toward a
+lowered full-block neighbour was **never evaluated at all**; only the full block's face toward the
+slab was. A second probe reproduced the exact reported symptom with a realistic build order (full
+block placed and anchored first; a TOP slab placed beside it afterward, mid-air, with nothing below
+it — matching "placed mid air next to a full block"): `fullBlockFaceRedrawn=true` (already correct)
+but `topSlabFaceRedrawn=false` (the bug) — and confirmed the slab genuinely has **no persisted
+anchor** in this build order (`SlabAnchorAttachment.isAnchored` false), consistent with the
+project's own never-pop law (a block's anchor is decided once, at ITS OWN placement — a neighbour
+becoming anchored later does not retroactively re-evaluate it).
+
+**Fix (`SlabSupport.java`):** widened `isSlabHeightStepFace`'s subject/neighbour gate
+(`isStepCullEligibleSubject`) to also accept any `SlabBlock` state, not just an opaque full cube;
+widened `isLoweredOpaqueFullCubeForStepCull` to treat an anchored slab the same as an anchored
+opaque full cube (still the same cheap `SlabAnchorAttachment.isAnchored` O(1) lookup L7 already
+used — no new BFS/live-dy call added to this hot per-face path). RED-proven twice (once against
+each build order): `SlabHeightStepCullTest.topSlabBesideLoweredFullBlockRedrawsSteppedFace` and
+`.bottomSlabBesideLoweredFullBlockRedrawsSteppedFace`, plus two regression guards
+(`twoFlushTopSlabsNeverRedraw`, `twoEquallyLoweredSlabsNeverRedraw`) proving the fix does not force
+extra faces onto ordinary flush or equally-anchored slab terrain. 157/157 green.
+
+**Deliberately NOT pursued further this pass:** whether a slab that IS live-lowered (via
+`isLoweredSideSlabVisual`'s adjacency BFS, e.g. cantilevered beside an anchored full block placed
+*after* the slab) but still lacks a persisted anchor also needs step-cull coverage — that would
+require either a live-dy check (heavier, a BFS per face — the exact perf profile L7's own docblock
+says this mitigation deliberately avoids) or a broader anchor-propagation fix (a neighbour's
+placement retroactively re-evaluating adjacent slabs), which is a different, larger change than
+this issue's confirmed repro needed. Not guessed at; not shipped blind.
+
 ### DODO flags recur in this session — investigated, evidence is ambiguous, NOT re-opened without more data
 
 106 DODO diagnostic flags across 21 unique positions this session, ALL matching the exact shape

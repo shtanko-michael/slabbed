@@ -17,29 +17,33 @@
   (L9/L10/L11 fixes, particle fixes, /slabdy diagnostic + double-offset fix, recorder redaction,
   ledger/doc updates) is local-only — check `git log origin/main..HEAD` before trusting either
   state, don't assume.
-- **Latest staged jar:** `SLABBED TEST 28 (v0.5.0-beta.1).jar` (Modrinth jar-swap profile, Slabbed
-  + Terrain Slabs; older `SLABBED TEST N` jars disabled, not deleted). Not yet live-confirmed by
-  Julia.
+- **Latest staged jar:** `SLABBED TEST 29 (v0.5.0-beta.1).jar` (Modrinth jar-swap profile, Slabbed
+  + Terrain Slabs; older `SLABBED TEST N` jars disabled, not deleted). Carries the GH#24 (L12) fix
+  on top of TEST 28. Not yet live-confirmed by Julia.
 
-## Status: headless-green (153/153), needs live confirmation of the newest fixes
+## Status: headless-green (157/157), needs live confirmation of the newest fixes
 
-Full suite at HEAD: **153/153 gametests green** (`./gradlew runGameTest`, fresh, multiple runs).
+Full suite at HEAD: **157/157 gametests green** (`./gradlew runGameTest`, fresh, multiple runs).
 Tree clean. Everything through `SLABBED TEST 22` has had at least one live Modrinth jar-swap pass.
 **Live-confirmed this session:** L9 (redstone gate on TS) and the decorated-pot particle fix
 (Julia, TEST 26); candles confirmed fixed (TEST 27, an old candle was the only apparent failure —
 expected forward-looking-only limitation). **Headless-only / not yet live-confirmed:** L8, L10,
-L11, brewing-stand + candle-cake particles. **L11 (lantern-under-TS gap) is the headline of the
-latest sub-arc** — a self-inflicted regression from L8/L10 (anchor-widening made TS slabs
-anchorable, and the lantern's dy lane lacked the `shouldSkipOffset` guard the hanging-sign lane
-already had). Root-caused by a 7-agent adversarial workflow, fixed by folding the guard into the
-shared helper. **A related BROADER leak is DEFERRED (L11-broader):** objects/stone/fences STANDING
-on an anchored TS slab also over-lower via a separate path — real (probe-confirmed) but entangled
-with L6b/L7/combined-slab, so not fixed blind; see `KNOWN_INCOMPLETE.md`.
+L11, L12 (GH#24), brewing-stand + candle-cake particles. **L11 (lantern-under-TS gap) is the
+headline of the latest sub-arc** — a self-inflicted regression from L8/L10 (anchor-widening made TS
+slabs anchorable, and the lantern's dy lane lacked the `shouldSkipOffset` guard the hanging-sign
+lane already had). Root-caused by a 7-agent adversarial workflow, fixed by folding the guard into
+the shared helper. **A related BROADER leak is DEFERRED (L11-broader):** objects/stone/fences
+STANDING on an anchored TS slab also over-lower via a separate path — real (probe-confirmed) but
+entangled with L6b/L7/combined-slab, so not fixed blind; see `KNOWN_INCOMPLETE.md`. **L12 (GH#24,
+resolved this session):** a slab's own face toward a lowered full block was never covered by L7's
+step-cull mitigation at all (gated on `isOpaqueFullCube()`, which no BOTTOM/TOP slab satisfies) —
+widened to also cover slab subjects/neighbours, using the same cheap `isAnchored` check L7 already
+used.
 
 Suite count lineage: 59 (convergence close) → 95 (overnight cohesion) → 107 (dy spec + smoosh-TS)
 → 141 (TEST 14-23 arc) → 147 (+2 L9 redstone-gate-on-TS, +4 L10 decorative-object-anchor) →
-**153** (+2 L11 lantern-under-TS, +1 slabdy outline double-offset, +1 slabdy cache diagnostic, +2
-recorder-manifest-redaction).
+153 (+2 L11 lantern-under-TS, +1 slabdy outline double-offset, +1 slabdy cache diagnostic, +2
+recorder-manifest-redaction) → **157** (+4 L12 GH#24 slab step-cull).
 
 ## Session arc since HANDOFF was last accurate (`18e3d7ab..d16a5944`, 26 commits)
 

@@ -10,6 +10,37 @@
 
 ---
 
+## 2026-07-04 — GH#24 fixed: a slab's own face beside a lowered full block was never covered by L7's step-cull (L12, 157/157)
+
+- **Branch:** `main` · **base:** L11 lantern-under-TS fix (`6c31edf1`) · **MC:** 1.21.11.
+- Surveyed all open GitHub issues via `gh issue list`/`gh issue view` to check what's left for the
+  "Beta 5" (0.5.0-beta.1) line. Issue [#24](https://github.com/peetsamods/slabbed/issues/24) had no
+  labels/tags and only Julia's own June 25 comment — a genuinely open, unactioned gap.
+- **Root cause, confirmed via two throwaway probes (both removed after use, tree clean):**
+  `SlabSupport.isSlabHeightStepFace` (L7's see-through-hole mitigation) gates on
+  `state.isOpaqueFullCube()` — true for a DOUBLE slab but never for BOTTOM/TOP — so a slab's OWN
+  face toward a lowered full-block neighbour was never evaluated at all; only the full block's face
+  toward the slab was. A second probe reproduced the exact reported build order (full block lowered
+  and anchored first; a TOP slab placed beside it afterward, mid-air) and confirmed the slab
+  genuinely has no persisted anchor in that order (per the never-pop law: anchor status is decided
+  once, at a block's OWN placement, and does not retroactively re-evaluate when a neighbour anchors
+  later) — `fullBlockFaceRedrawn=true` (already correct) but `topSlabFaceRedrawn=false` (the bug).
+- **Fix:** widened `isSlabHeightStepFace`'s subject/neighbour gate to also accept slab states, and
+  widened `isLoweredOpaqueFullCubeForStepCull` to treat an anchored slab the same as an anchored
+  opaque full cube — same cheap `SlabAnchorAttachment.isAnchored` O(1) lookup L7 already used, no
+  new BFS/live-dy call added to this per-face hot path.
+- Deliberately did NOT pursue the further case of a slab that is live-lowered (via
+  `isLoweredSideSlabVisual`'s adjacency BFS) but still unanchored — that needs either a live-dy
+  check in a hot path L7's own docblock says to avoid, or a broader anchor-propagation change; a
+  different, larger fix than this issue's confirmed repro needed. Logged in `KNOWN_INCOMPLETE.md`
+  under L12, not guessed at.
+- **Proof:** RED confirmed twice via `git stash` (once against the original test premise, once
+  against the corrected one) — both new tests failed with the exact expected message before the
+  fix, both plus 2 regression guards (flush-terrace, equally-anchored-terrace) pass after.
+  `./gradlew runGameTest` — 157/157 green (up from 153: +4 GH#24 slab step-cull tests).
+
+---
+
 ## 2026-07-04 — Lantern-under-TS gap: cache theory refuted, real L8/L10 regression found + fixed (L11), broader leak deferred (153/153)
 
 - **Branch:** `main` · **base:** `cd564fb7` (0.5.0-beta.1 release) · **MC:** 1.21.11 · **staged
