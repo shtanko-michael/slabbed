@@ -249,6 +249,42 @@ directly observe the divergence Julia is seeing on screen).
 related GH#22 compound-depth item (1a, below): "not a one-liner, deferred rather than guessed."
 | UNVERIFIED (root cause narrowed, confirmed as real via a live reading, not yet reproducible headlessly) |
 
+**Follow-up, decisive new evidence:** Julia found a second live structure showing the exact same
+disease with a much cleaner signal — a 5-block support chain (slab > block > block > block >
+cantilevered slab), with a lantern AND a hanging sign both hanging from the underside of the same
+cantilevered slab. **The hanging sign correctly reads flush/vanilla (dy=0.0). The lantern
+incorrectly reads lowered (dy=-0.5).** Same support, same position, two different subjects,
+different (and only one correct) answer.
+
+This is decisive: `ceilingHungDecorationDy` (the hanging sign's code path) and the lantern's
+hanger-follow path (`isLoweredUndersideHangerOwner`) both call the exact same
+`loweredSlabUndersideSupportDy(world, supportPos, above)` with the exact same arguments — a pure
+function of current world state, so calling it twice with identical inputs cannot legitimately
+produce two different answers. The only way two callers of the same pure function can disagree is
+if they ran it **at different times** and something about the input changed in between (or, more
+precisely here, if one of them is reading a **stale cached result** instead of calling it fresh).
+
+Working theory, consistent with every fact gathered so far: the lantern was placed while the
+cantilevered slab's true (flush) dy had not yet settled for the render worker — a transient
+moment matching the ALREADY-DOCUMENTED, ALREADY-DEFERRED L3 "placement snap" bug (a block can
+render at the wrong height for about one frame during/after placement). The lantern's client-side
+visual-dy cache entry locked onto that transient wrong value and was never invalidated. The
+hanging sign, placed afterward as a deliberate side-by-side comparison once the structure had
+fully settled, got a fresh, correct read. Different block positions have independent cache
+entries, so this is fully consistent with one being stuck and the other being correct.
+
+**This reframes the bug from "mysterious/unclear" to "the same known disease (L3) manifesting as
+a PERMANENTLY STUCK stale value instead of a one-frame flash that self-corrects."** L3 was already
+flagged as needing real client-side placement-prediction work and was already deferred by Julia
+earlier this session — this is very likely the same underlying gap, not a new one.
+
+**Practical workaround, to be live-tested by Julia:** breaking and re-placing the stuck lantern
+should force a fresh cache entry and immediately fix the visible symptom, without any code change
+— the same "fixes new placements, doesn't retroactively correct existing state" pattern already
+seen with the candle/L10 anchor fix earlier this session. **Result pending.** Julia chose to test
+this workaround before deciding whether to fold this into L3 (deferred) or pursue a real fix
+despite the difficulty.
+
 ### DODO flags recur in this session — investigated, evidence is ambiguous, NOT re-opened without more data
 
 106 DODO diagnostic flags across 21 unique positions this session, ALL matching the exact shape
