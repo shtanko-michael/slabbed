@@ -121,6 +121,112 @@ assuming the shared code path made it so.
 | **LIVE-VERIFY** | Not yet confirmed against a real jar. Forward-looking only: `addAnchor` fires at `Block.onPlaced`, so this fixes NEW placements going forward — it does not retroactively anchor slabs already placed in an existing world/save before this fix ships (same limitation as every other anchor-widening fix this session). |
 | **Untouched by this fix (by design)** | A slab resting on a BOTTOM-type support does not anchor vertically, matching `hasLoweredTopLikeSlabSupport`'s existing exclusion — a BOTTOM slab isn't itself "sunk," so nothing should propagate upward from it. Confirmed via a dedicated regression test, not just inferred. |
 
+## LIVE TEST 24 results (2026-07-04) — "pretty thorough testing session," 4928-row recorder session
+
+Julia: "See recorder for popping-upon-breaking items. Decorated pot particles when activating
+object are in vanilla position 0.5+ when they should be lowered like the pot. Lowered brewing
+stand's particles are also too high. can't place redstone repeater/comparator on TS. DODO in pic.
+TS hanging lantern gap (not when chained though)."
+
+### L9 — Redstone repeater/comparator could not be placed on a Terrain-Slabs-owned bottom slab
+
+**FIXED (`46f2b0fa`, RED-proven).** Real bytecode (`javap`) confirmed `AbstractRedstoneGateBlock.
+canPlaceAbove` checks `isSideSolid(UP, RIGID)` on the support block — NOT `isSideSolidFullSquare`.
+`SlabSupportStateMixin` patches both vanilla methods for bottom slabs, but with two DIFFERENT
+gates: the `isSideSolidFullSquare` patch already used `canTreatAsSolidTopFace` (correctly
+recognises a TS-owned bottom slab), but the `isSideSolid` patch — the one this vanilla check
+actually calls — used the narrower `isBottomSlab`, which explicitly excludes any TS-owned state.
+Confirmed empirically via a throwaway probe before writing the fix:
+`Blocks.REPEATER.getDefaultState().canPlaceAt(...)` was `true` above a vanilla bottom slab and
+`false` above a TS-owned one, using only the headless shim (a namespace/mixin-gate bug, not a
+custom-shape one, so the shim reproduces it faithfully). Fix: `slabbed$slabTopSolid` now uses
+`canTreatAsSolidTopFace`, matching its sibling.
+
+| Tag | Detail |
+|---|---|
+| **RESOLVED (headless, RED-proven, empirically confirmed)** | `RedstoneGateOnTerrainSlabsPlacementTest`. RED without the fix (assert `isSideSolid(UP, RIGID)` fails); 143/143 green with it. |
+| **Broader than reported** | The fix patches the generic `isSideSolid` method, not something repeater/comparator-specific — any other block whose placement validity relies on this same vanilla check (buttons, pressure plates, rails, tripwire hooks, etc.) is fixed too, not just the two Julia named. |
+
+### L10 — Decorative objects resting on a support had NO anchor coverage at all ("pop upon breaking at the end")
+
+Recorder-traced two independent instances in this session: a candle on a plain bottom slab, and a
+birch trapdoor on a lowered/anchored spruce fence — both `anchor=none` their entire lifetime, both
+popping from `-0.500` to `0.000` the instant their support below was broken.
+
+**FIXED (`1abe5406`, RED-proven both directions).** Broader than L8: candles, trapdoors, and every
+other non-solid, non-connecting decorative object (buttons, rails, pressure plates, redstone
+components, ...) are rejected by `isOrdinaryAnchorCandidate` and are not a `SlabBlock` or
+`BlockEntityProvider`, so NONE of the existing anchor lanes covered them at all — their -0.5 was a
+PURE live read via `shouldOffset`'s generic branch. New lane `qualifiesForDecorativeObjectAnchor`
+mirrors `qualifiesForBlockEntityLoweredAnchor`'s pattern (not-already-covered subject, negative
+live `getYOffset` → anchor), explicitly excluding ceiling-attached/always-follow decorations
+(lanterns, chains, hanging signs), which must keep dynamically tracking their support rather than
+freeze.
+
+| Tag | Detail |
+|---|---|
+| **RESOLVED (headless, RED-proven)** | `DecorativeObjectSupportAnchorTest` — 4 methods: candle-on-slab repro, trapdoor-on-fence repro, flat-candle regression guard, hanging-lantern regression guard (proves the ceiling-attached exclusion doesn't silently no-op — the lantern's own dy is asserted -0.5 via a genuinely lowered support before checking it does NOT anchor). All RED pre-fix / green post-fix via `git stash`. 147/147 suite green. |
+| **Systemic, not per-block** | The qualifier is generic (any uncovered subject with negative live dy), so it also covers buttons/rails/pressure plates/redstone components etc. without needing a dedicated test per block type — same reasoning already applies. |
+| **LIVE-VERIFY** | Not yet confirmed against a real jar; forward-looking only (fixes new placements, does not retroactively anchor existing world state). |
+
+### Brewing stand particles too high — FIXED, same class as candle/redstone-torch
+
+**FIXED (`88ee4aed`).** `BrewingStandBlock.randomDisplayTick` (real bytecode) spawns its ambient
+smoke particle using `pos.getY()` directly, no dy awareness — identical disease to the already-
+fixed candle and redstone-torch particle bugs. `BrewingStandParticleMixin` redirects the particle
+spawn and adds `getVisualYOffset`, mirroring the existing mixins exactly.
+
+| Tag | Detail |
+|---|---|
+| **RESOLVED (mixin-verified)** | `HEADLESS-ONLY` for the mixin-applies proof (147/147, server boot validates the exact target signature — would crash on a wrong intermediary name), same evidence level precedent as the candle fix. Rendered particle position is `UNVERIFIED` (client-only). |
+
+### Decorated pot particles — INVESTIGATED, NOT FOUND, still open
+
+Julia: "Decorated pot particles when activating object are in vanilla position 0.5+ when they
+should be lowered like the pot." Checked every vanilla class involved in decorated-pot behavior
+via real bytecode: `DecoratedPotBlock` (all methods, including `onUseWithItem`/`onProjectileHit`),
+`DecoratedPotBlockEntity` (all methods, including `wobble`/`onSyncedBlockEvent`), and the
+client-only `DecoratedPotBlockEntityRenderer` (grepped decompiled bytecode for any `particle`
+reference). **Found no particle-spawning code path anywhere in the decorated pot's own classes** —
+unlike candles/torches/brewing stands, `DecoratedPotBlock` does not even override
+`randomDisplayTick`. Genuinely unresolved: either this is a different/misidentified block, the
+particle comes from a generic (non-block-specific) interaction-feedback system I have not found,
+or something else is going on. **Needs a screenshot of the exact moment/particle, or the specific
+action that triggers it, before this can be root-caused** — declining to guess-fix code I could
+not locate. | UNVERIFIED (investigation exhausted, not reproduced) |
+
+### TS hanging lantern "gap" — INVESTIGATED, model/outline numbers are internally consistent
+
+Julia: "TS hanging lantern gap (not when chained though)." Recorder showed a hanging lantern under
+a lowered TS bottom-type slab with `visualDy=-0.500` but `outlineMinY=-0.438` — initially looked
+like a model/outline mismatch (the exact disease class multiple fixes this session have targeted),
+but re-derived the numbers: `-0.438 = -0.5 + 0.0625`, and `0.0625` (1/16) matches vanilla's own
+HANGING lantern shape, whose native bottom is NOT at Y=0 (a chain-link visually starts 1 pixel
+down). `outlineMinY` is an ABSOLUTE min-Y (native shape + dy), while `visualDy` is a pure offset —
+comparing them directly was comparing the wrong things. **The model/outline dy values are
+internally consistent; this is very likely not the bug.** Could not identify a different candidate
+cause from the recorder data alone (only vertical model/outline/collision fields are captured,
+not a rendered screenshot showing the specific gap, and no horizontal neighbour geometry near the
+reported positions). **Needs either a close-up screenshot of the actual visible gap, or the exact
+block coordinates, before this can be root-caused.** | UNVERIFIED (investigation inconclusive) |
+
+### DODO flags recur in this session — investigated, evidence is ambiguous, NOT re-opened without more data
+
+106 DODO diagnostic flags across 21 unique positions this session, ALL matching the exact shape
+of the mod's own CORE feature (an anchored opaque full cube — dirt, crafting table, oak log,
+waxed copper bulb — resting on a bottom-type slab, rendering flush with its top surface). Checked
+every horizontal neighbour the recorder happened to also capture for these positions: in every
+case, the neighbour was ALSO lowered to the SAME dy (no height step), meaning no genuine seam
+should exist there per `isSlabHeightStepFace`'s own logic (L7). But the recorder is NOT
+exhaustive — it only samples positions the player's cursor passed near, so an un-sampled
+horizontal neighbour at a genuinely different height cannot be ruled out from this data alone.
+Julia's screenshot ("DODO in pic") could not be conclusively matched to a specific hole from the
+image alone. **Not claiming this is fixed OR newly broken — genuinely unresolved from available
+evidence.** Needs either the exact coordinates of the visible hole, or confirmation of which
+renderer Julia is running (the L7 ledger entry already flags Sodium's FRAPI-compat path as
+UNVERIFIED for this exact mitigation — if that's the actual cause, this is a duplicate of that
+already-known gap, not a new one). | UNVERIFIED (ambiguous evidence, needs more data) |
+
 ---
 
 ## 1. Real bugs — DEFERRED (designed, not shipped; need work or a valid fixture)
