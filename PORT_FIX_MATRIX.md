@@ -65,10 +65,11 @@ acting on an old row.
 
 ---
 
-## Three failure modes — not just "never ported"
+## Four failure modes — not just "never ported"
 
-The survey surfaced three genuinely different ways a fix goes missing. Only the first is
-what "port debt" usually means; the other two are worse because they pass a casual glance.
+The survey surfaced four genuinely different ways a fix goes missing (a fourth added
+2026-07-04, see below). Only the first is what "port debt" usually means; the other three are
+worse because they pass a casual glance.
 
 1. **Never ported.** The ordinary case — a fix lands on one branch, is never forward/back-
    ported to a sibling. Rows A/B/D on the 1.21.11-TS-compat and 1.21.1 lines; row F
@@ -90,6 +91,35 @@ what "port debt" usually means; the other two are worse because they pass a casu
 
 **Prevention implication:** a survey/audit must always check what's *compiled and registered*,
 not just what exists in `src/`. Add this as an explicit release-gate step (see Recommendations).
+
+4. **`shouldSkipOffset` guard present on ONE code path, missing on a sibling/shared-helper path.**
+   Confirmed TWICE now, same shape both times: a reference implementation correctly guards its
+   Terrain-Slabs lowering with `!CompatHooks.shouldSkipOffset(...)`, but a SIBLING function (same
+   category of object, same "am I lowered by my support" question) or a SHARED HELPER both
+   functions call does not — so TS gets mishandled through the ungated path while the gated one
+   looks fine and a code reviewer skimming the gated function concludes the whole area is safe.
+   - **First instance (row G, `2026-07-03`):** `ceilingHungDecorationDy`'s first branch correctly
+     guards; its OWN fallthrough cursor loop 12 lines later does not, and pushes a hanger +0.5
+     into a TS block it should have left alone.
+   - **Second instance (L11, `2026-07-04`, see `KNOWN_INCOMPLETE.md`):** `ceilingHungDecorationDy`
+     (hanging signs) correctly guards; the SIBLING lantern lane
+     (`isLoweredUndersideHangerOwner` → `loweredSlabUndersideSupportDy`) does not, and a
+     newly-anchorable TS slab (this session's own L8/L10 widening) makes a hanging lantern drop
+     -0.5 below a slab TS renders flush. Fixed by folding the guard into the shared helper
+     (`loweredSlabUndersideSupportDy`) — the same pattern the row-G port-back fix below already
+     established (guard the fallthrough/shared code, not just the first-checked branch) — because
+     a SECOND unguarded consumer of that same helper existed (object-standing-on-slab lane) and a
+     single-caller fix would have repeated the trap one level down.
+   - **Prevention implication, the actionable one:** **whenever ANY code widens what counts as
+     "anchored"/"lowered"/"a valid support" (the anchor system, `hasSlabInColumn`,
+     `slabColumnYOffset`, or any new qualifier), grep every consumer of the widened predicate for
+     a matching `!CompatHooks.shouldSkipOffset(...)` guard before shipping — not just the one
+     consumer the live report happened to surface.** A known REAL, currently-DEFERRED instance of
+     exactly this gap (found by that grep, not guessed): `hasSlabInColumn`/`slabColumnYOffset`
+     ALSO lack the guard, so standing objects/full blocks/fences on an anchored TS slab
+     over-lower too (`KNOWN_INCOMPLETE.md` "L11-broader"). This applies to `main` right now AND to
+     every other branch the moment it ports L8/L10/L11 forward — check for it there too, don't
+     assume porting the lantern fix alone closes the class.
 
 ---
 
@@ -163,6 +193,12 @@ G column.** This is itself an instance of failure mode #1 propagating with a bli
    actually runs.
 7. Add a "what's compiled, not just what's written" check to the release gate (RULES.md §19)
    — grep `build.gradle` include-lists / mixins.json registration, not just `src/`.
+8. **New (2026-07-04), failure mode 4:** whenever an anchor/lowering-qualification system is
+   widened on ANY branch, grep every consumer of the widened predicate for a
+   `!CompatHooks.shouldSkipOffset(...)` guard (or that branch's equivalent TS-compat gate) before
+   calling the fix done — see the failure-mode-4 writeup above. Apply this retroactively to L8/L10
+   before they are ported anywhere else, and to L11-broader (`hasSlabInColumn`/
+   `slabColumnYOffset`, currently deferred on `main`) before it's fixed there too.
 
 **Tier 4 — the actual enforcement (highest long-term leverage, needs Tier 3 first):**
 8. Wire CI (GitHub Actions) to run `./gradlew runGameTest` per branch on every PR, gating
