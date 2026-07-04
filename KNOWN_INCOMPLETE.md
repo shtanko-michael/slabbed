@@ -247,6 +247,30 @@ directly observe the divergence Julia is seeing on screen).
 
 **Not fixed. Not guessed at.** Matches this project's own established caution for the closely
 related GH#22 compound-depth item (1a, below): "not a one-liner, deferred rather than guessed."
+
+**CORRECTION (`0bf59d56`):** the oak-log "internally inconsistent block" evidence above (dy=-0.500
+text vs outline=-1.000) was **NOT a real anchor/dy bug** — it was `SlabdyRowFormatter` (the
+`/slabdy` overlay's own text formatter) double-applying the dy offset to its outline display.
+`state.getOutlineShape(world, pos)` is already shifted by the mixin that makes the outline track
+the model; the formatter shifted it a second time on top of that. **Fixed and RED-proven**
+(reproduced the exact -1.000-instead-of--0.500 symptom headlessly, since the formatter is
+deliberately client-type-free). The real game rendering (`OffsetBlockStateModel`) was never
+affected — this was purely a lying debug readout. **This means the "client-render cache" theory
+above, and the DODO flag on that specific oak log, may have been chasing a phantom** — the oak
+log itself might have had a perfectly correct, single, consistent -0.5 the whole time; the tool
+just couldn't be trusted to report it accurately. The client-side visual-dy cache mechanism
+described above is still real and still worth understanding, but it is no longer confirmed to be
+the cause of anything — that conclusion was built on the broken reading.
+
+**The underlying visible gap Julia reported is UNCHANGED by this correction** — she saw an actual
+gap on screen with her own eyes, not just a wrong debug number, and the later sign-vs-lantern
+comparison (same support, different results) is unaffected by this specific formatter bug (both
+readings would have been equally double-offset if either had a nonzero dy from that specific
+code path, but the sign's 0.0 stays 0.0 regardless of a doubling bug). **Root cause of the actual
+visible gap remains open.** Next step, per Julia's request: build a `/slabdy` extension showing
+the CACHED vs FRESHLY-recomputed dy side by side for a targeted position, so the real divergence
+(if the cache theory holds) can be directly observed live instead of inferred from a debug tool
+that has now been shown to have its own bugs.
 | UNVERIFIED (root cause narrowed, confirmed as real via a live reading, not yet reproducible headlessly) |
 
 **Follow-up, decisive new evidence:** Julia found a second live structure showing the exact same
