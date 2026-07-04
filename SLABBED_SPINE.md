@@ -10,6 +10,50 @@
 
 ---
 
+## 2026-07-04 — TEST 24 live-test round: L9/L10 fixes, 3 open findings surfaced honestly (147/147)
+
+- **Branch:** `main` · **base:** `dc16b8ca` (0.5.0-beta.1 release cut) · **MC:** 1.21.11 ·
+  **staged jar:** `SLABBED TEST 25 (v0.5.0-beta.1).jar`.
+- Julia ran "a pretty thorough testing session" on `SLABBED TEST 24` (0.5.0-beta.1) — a 4928-row
+  recorder session — and reported 5 findings in one message: pop-upon-breaking items, decorated
+  pot particles too high, brewing stand particles too high, can't place redstone repeater/
+  comparator on Terrain Slabs, and a TS hanging lantern gap (not when chained), plus "DODO in pic."
+- **L9 (`46f2b0fa`) — FIXED, empirically confirmed before writing the fix.** Real bytecode
+  (`javap`) showed `AbstractRedstoneGateBlock.canPlaceAbove` checks `isSideSolid(UP, RIGID)`, not
+  `isSideSolidFullSquare`. `SlabSupportStateMixin` patched the FULL_SQUARE check for TS-owned
+  bottom slabs correctly (`canTreatAsSolidTopFace`) but the plain `isSideSolid` patch — the one
+  this vanilla check actually calls — used the narrower `isBottomSlab`, which excludes any
+  TS-owned state. A throwaway probe test proved `Blocks.REPEATER.canPlaceAt(...)` was `true` above
+  vanilla and `false` above TS before the fix, `true`/`true` after. Widening one line to match its
+  sibling's gate fixed it — a general fix (any RIGID-gated block, not just repeater/comparator).
+- **L10 (`1abe5406`) — FIXED, RED-proven both directions.** Broader than the SAME-DAY L8 fix:
+  candles and trapdoors resting on a support had ZERO anchor coverage at all (not just the
+  slab-on-slab case L8 covered) — rejected by `isOrdinaryAnchorCandidate` (not solid), not a
+  `SlabBlock` or `BlockEntityProvider`, so no existing lane applied. New
+  `qualifiesForDecorativeObjectAnchor` lane (mirrors the block-entity lane's pattern), explicitly
+  excluding ceiling-attached/always-follow decorations. Generic, so it also covers buttons/rails/
+  pressure plates/redstone components without per-block tests.
+- **Brewing stand particles (`88ee4aed`) — FIXED, same disease as candle/redstone-torch.** Real
+  bytecode confirmed `BrewingStandBlock.randomDisplayTick` uses `pos.getY()` with no dy awareness;
+  fixed with the same redirect-and-add-dy mixin pattern already used twice this session.
+- **Three findings surfaced HONESTLY as unresolved, not guess-fixed or silently dropped:**
+  decorated pot particles (checked every vanilla class involved via real bytecode — found NO
+  particle-spawning code path anywhere in `DecoratedPotBlock`/`DecoratedPotBlockEntity`/its
+  renderer; genuinely don't know the mechanism yet), the TS hanging lantern "gap" (re-derived the
+  recorder's model/outline numbers and found them internally consistent — the -0.438 vs -0.500
+  discrepancy that looked like a bug is actually just the lantern's own native hanging shape, not
+  an offset error), and the recurring DODO flags (all 21 positions match the mod's own core
+  feature with no visible height-step among the neighbours the recorder happened to capture, but
+  the recorder isn't exhaustive so a real hole can't be ruled out). All three need either a
+  screenshot of the exact visual artifact or specific coordinates before they can be root-caused —
+  per [[slabbed-verification-protocol-mandatory]] G5, reported as genuinely unresolved rather than
+  assumed fixed or fabricated.
+- **Proof:** RED-first for L9 and L10 (confirmed via `git stash` neuter-and-restore, both fail at
+  the exact expected assertion without the fix). `./gradlew runGameTest` — 147/147 green
+  throughout (up from 141 at the last savepoint: +2 L9, +4 L10).
+
+---
+
 ## 2026-07-04 — Cut `0.5.0-beta.1`: cowork cross-project audit review + version-number archaeology + release cut
 
 - **Branch:** `main` · **base:** `d16a5944` (prior HANDOFF/SPINE refresh) · **MC:** 1.21.11 ·

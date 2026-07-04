@@ -7,29 +7,32 @@
 
 - **Branch:** `main` (Julia's PRIMARY worktree — this checkout IS main)
 - **Worktree:** `/Users/joolmac/CascadeProjects/Slabbed`
-- **HEAD:** run `git rev-parse --short HEAD` for the exact tip (this doc was written in the same
-  commit batch as the `0.5.0-beta.1` version cut — see spine entry dated 2026-07-04, "Cut
-  0.5.0-beta.1").
+- **HEAD:** run `git rev-parse --short HEAD` for the exact tip (this doc was last written in the
+  same commit batch as the L9/L10 fixes — see spine entry dated 2026-07-04, "TEST 24 live-test
+  round").
 - **Minecraft:** 1.21.11 · **Loader:** Fabric · **Java:** 21
-- **Version string in tree:** `mod_version=0.5.0-beta.1` (bumped from `0.3.0-beta.2` — decision Q2
-  below is now RESOLVED, see the spine entry for the full archaeology).
-- **`origin/main` is at `ec651943`** (confirmed via `git log origin/main..HEAD`, not memory —
-  memory notes from earlier this session claiming "61 commits local-only" were stale by the time
-  this was checked). This branch is exactly **1 commit ahead of origin**: the `0.5.0-beta.1`
-  release-cut commit above. Not pushed — needs Julia's explicit go-ahead, same as every push.
-- **Latest staged jar:** `SLABBED TEST 24 (v0.5.0-beta.1).jar` (Modrinth jar-swap profile, Slabbed
+- **Version string in tree:** `mod_version=0.5.0-beta.1` (bumped from `0.3.0-beta.2` — see the
+  "Cut 0.5.0-beta.1" spine entry for the full archaeology).
+- **`origin/main` was pushed through `dc16b8ca`** (the 0.5.0-beta.1 release cut). Commits since
+  (L9/L10 fixes, brewing stand fix, ledger updates) are local-only — check `git log
+  origin/main..HEAD` before trusting either state, don't assume.
+- **Latest staged jar:** `SLABBED TEST 25 (v0.5.0-beta.1).jar` (Modrinth jar-swap profile, Slabbed
   + Terrain Slabs; older `SLABBED TEST N` jars disabled, not deleted). Not yet live-confirmed by
-  Julia — see CHANGELOG.md's new "Pending live confirmation" section for exactly which fixes in
-  this build still need her eyes.
+  Julia.
 
-## Status: headless-green (141/141), needs live confirmation of the newest fixes
+## Status: headless-green (147/147), needs live confirmation of the newest fixes
 
-Full suite at HEAD: **141/141 gametests green** (`./gradlew runGameTest`, fresh, multiple runs).
-Tree clean. Everything through `SLABBED TEST 22` has been through at least one live Modrinth
-jar-swap pass (see the LIVE TEST results in `KNOWN_INCOMPLETE.md` — L1 through L7 all have a live
-round). **The L8 vertical slab-on-slab anchor fix (`6cfc1ccd`) is headless-only — not yet
-live-confirmed.** Particle work (candle particles, `11574591`) is client-render — headless proves
-the mixin wiring, the rendered position needs Julia's eyes. This version bump itself
+Full suite at HEAD: **147/147 gametests green** (`./gradlew runGameTest`, fresh, multiple runs;
+141→147 this round: +2 L9 redstone-gate-on-TS, +4 L10 decorative-object-anchor). Tree clean.
+Everything through `SLABBED TEST 22` has been through at least one live Modrinth jar-swap pass
+(see the LIVE TEST results in `KNOWN_INCOMPLETE.md` — L1 through L7 all have a live round). **L8,
+L9, L10, and the brewing-stand particle fix are all headless-only — not yet live-confirmed** (TEST
+24's live round happened AFTER L8 shipped in TEST 23, and found L9/L10 as NEW bugs, so none of
+those three fixes have been re-tested live yet). Three findings from the TEST 24 sweep
+(decorated pot particles, TS hanging lantern gap, recurring DODO flags) were investigated and
+explicitly could NOT be root-caused from the evidence available — see `KNOWN_INCOMPLETE.md`'s
+"LIVE TEST 24 results" section; each needs a screenshot of the exact artifact or specific
+coordinates before further work, not a guess. This version bump itself
 (`gradle.properties`, `CHANGELOG.md`, the stale `indium` manifest cleanup) touched zero
 `SlabSupport`/mixin code — no new behavior to verify from this specific phase.
 
@@ -238,39 +241,44 @@ intent-mixin remap to any lowered dy. `UseOnCombineVsExtendPlacementTest` must s
    f7 hoist `CompatHooks` `isModLoaded` to a static `TS_LOADED` (MUST cover `MOD_ID || LEGACY_MOD_ID`);
    f8 absent-marker cache in `SlabbedAuditBridge`.
 
-## Live-test checklist for `SLABBED TEST 23.jar` (Modrinth jar-swap; REAL `terrain_slabs` 3.x)
+## Live-test checklist for `SLABBED TEST 25.jar` (Modrinth jar-swap; REAL `terrain_slabs` 3.x)
 
 **New this arc, not yet live-confirmed — priority for the next pass:**
-1. **Vertical slab-on-slab anchor (`6cfc1ccd`, L8):** build a vertical tower of 2-3 slabs, each
-   resting on a lowered/anchored slab below. Break the bottom or middle one — the slab(s) above
-   must NOT pop back to flush. This only covers placements made AFTER this fix ships — re-place
-   any tower you built on an older test jar to actually exercise it.
-2. **Place a slab on an already-lowered DOUBLE slab** (vanilla or Terrain Slabs) — should sit at
-   −0.5, not vanilla height (closes the `loweredDyLostAfterDoubleTarget` recorder finding).
-3. **DODO/world-hole cull fix (`dde03483`, L7):** look at the seam between a plain anchored dirt
-   block (on a vanilla slab, NOT Terrain Slabs) and an adjacent flush block from a few angles —
-   confirm no see-through hole. **This is the one to watch for a false "fixed" if Julia is running
-   Sodium** — the mitigation is unverified against Sodium's own FRAPI-compat render path.
-4. **Up-face-edge combine guards, both triggers (`e0de19d4` + `6edc33cc`, L6a):** click near the
-   TOP edge of a lowered slab pointing at a slab-shaped neighbor, from a few angles — must place a
-   new adjacent slab, never silently combine the existing one into a double.
-5. **TS-slab chain anchor (`ecdf8931`, L6b):** build a horizontal chain of lowered TS slabs, break
-   one link in the middle — the far slab must NOT pop up.
-6. **Connecting-block WYSIWYG (`e540ddba`):** place a fence/wall/pane/gate directly beside an
-   EXISTING lowered one (air below both) — the new one must inherit the lowered height, not sit
-   flat/detached.
-7. **Block-entity horizontal chain (`8b485767`, L5):** a lowered chest with a lowered hopper beside
-   it, chain another hopper further along — it must place lowered, not upward at vanilla height.
-8. **Candle particles (`11574591`):** light a lowered candle/candle cake — smoke particles sit at
-   the candle's rendered height, not grid height.
+1. **Redstone repeater/comparator on Terrain Slabs (L9):** place a repeater and a comparator
+   directly on top of a Terrain-Slabs bottom slab — both must place successfully (previously
+   failed every time). Also worth trying a button/pressure plate/rail on a TS slab — the fix is
+   generic, not repeater/comparator-specific.
+2. **Decorative-object anchor (L10):** place a candle on a bottom slab and a trapdoor on a lowered
+   fence, THEN break the support out from under each — neither should pop back to flush. Also
+   re-test buttons/rails/pressure plates on a lowered support the same way.
+3. **Brewing stand particles:** put a brewing stand on a lowered support and brew something —
+   ambient smoke particles should rise from the stand's rendered (lowered) height, not grid height.
+4. **Vertical slab-on-slab anchor (`6cfc1ccd`, L8) — still not live-confirmed:** build a vertical
+   tower of 2-3 slabs, each resting on a lowered/anchored slab below. Break the bottom or middle
+   one — the slab(s) above must NOT pop back to flush. Only covers placements made AFTER the fix —
+   re-place any tower built on an older test jar.
+5. **DODO/world-hole cull fix (`dde03483`, L7) — investigation update:** TEST 24 flagged 106 DODO
+   diagnostics again, all matching plain "anchored object on a bottom slab" geometry with no
+   visible height-step among the neighbours the recorder captured — but the recorder isn't
+   exhaustive. **If you can see an actual see-through hole, please note the EXACT block coordinates**
+   (or get close and use `/slabdy`) — that's the one piece of evidence needed to root-cause this
+   further. Still flagged UNVERIFIED under Sodium specifically.
+6. **TS hanging lantern gap — investigation update:** re-derived the recorder's numbers and they
+   look internally consistent (not an offset bug) — if you can still see a visible gap, a close-up
+   screenshot of it (ideally same angle, not chained vs. chained side by side) would let this be
+   root-caused; couldn't proceed further without one.
+7. **Decorated pot particles — investigation update:** checked every vanilla class involved via
+   real bytecode and found NO particle-spawning code at all in the decorated pot's own classes.
+   **Need the exact action that triggers the particle** (inserting an item? breaking it? a
+   projectile hit?) to know where to even look next.
 
-**Carried forward (already live-confirmed at least once — regression-watch only):**
-9. TS compat active under the modern id; powder snow flush; veg smoosh guard flush at −0.5;
-   NEVER-POP flat (log/stone placed flat stays flat under a later slab); side-contagion clean;
-   ceiling hangers stay flush; chains still reach up +0.5 by design (deprecated `a05c52f8` for
-   general ceiling-hung reach-up, but chains keep their own hanger-follow lane — re-confirm this
-   didn't regress); TOP slab on terrain still −1.0 flush after freeze; cantilever slab off a
-   column/adjacency-lowered support (L4); hopper stagger (L2, historical).
+**Carried forward (already live-confirmed at least once before TEST 24 — regression-watch only):**
+8. Connecting-block WYSIWYG (`e540ddba`); block-entity horizontal chain (`8b485767`, L5); up-face-
+   edge combine guards (`e0de19d4` + `6edc33cc`, L6a); TS-slab chain anchor (`ecdf8931`, L6b);
+   candle particles (`11574591`); TS compat active under the modern id; powder snow flush; veg
+   smoosh guard flush at −0.5; NEVER-POP flat; side-contagion clean; ceiling hangers stay flush;
+   chains still reach up +0.5 by design; TOP slab on terrain still −1.0 flush after freeze;
+   cantilever slab off a column/adjacency-lowered support (L4); hopper stagger (L2, historical).
 
 **Known-BAD (documents the open −1.0 gap, `316720ea` — expected until fixed):** vanilla TOP slab
 on a TS bottom (visual −1.0), side-click its visible geometry → COMBINES to a double AND the floor
