@@ -309,6 +309,56 @@ seen with the candle/L10 anchor fix earlier this session. **Result pending.** Ju
 this workaround before deciding whether to fold this into L3 (deferred) or pursue a real fix
 despite the difficulty.
 
+### L11 — RESOLVED (`6c31edf1`): the lantern gap was NOT the cache/L3 theory — it was a real regression from THIS session's L8/L10
+
+Every "cache/stale/L3" theory above is **SUPERSEDED and WRONG.** Julia's live `/slabdy` reading on
+the new cache-vs-fresh diagnostic tool showed `cache=-0.500 fresh=-0.500` on the support — i.e.
+**no staleness at all**; the live computation genuinely, consistently returns -0.5. That killed
+the cache theory outright. A 7-agent adversarial workflow then root-caused the real bug:
+
+- A hanging lantern under a cantilevered TS bottom slab lowers -0.5 via
+  `isLoweredUndersideHangerOwner` → `loweredSlabUndersideSupportDy`, which returns -0.5 for any
+  anchored slab **with no `shouldSkipOffset` guard.**
+- TS renders its slabs FLUSH (it owns its own vertical offset via `shouldSkipOffset`), so the
+  lantern drops -0.5 below the flush underside → the visible gap.
+- The hanging SIGN stays flush because `ceilingHungDecorationDy` already wraps its identical
+  lowering in `if (!CompatHooks.shouldSkipOffset(above))`. The sign was the correct reference all
+  along; the lantern lane was simply missing that guard.
+- **It only started happening this session because L8/L10 (`6cfc1ccd`/`1abe5406`) made
+  cantilevered TS slabs ANCHORABLE for the first time.** Before, the TS slab was not anchored, so
+  `loweredSlabUndersideSupportDy` returned 0.0 and the lantern stayed flush. This is a
+  self-inflicted regression from this session's own anchor-widening.
+
+**Fix: folded the invariant INTO the shared helper** `loweredSlabUndersideSupportDy` (return flush
+for a `shouldSkipOffset` slab), BEFORE its cache short-circuit — not into the one caller the user
+hit. The completeness critic confirmed a SECOND unguarded consumer (`getYOffsetInner`'s
+object-standing-on-a-TOP/DOUBLE-slab lane, ~line 1180) calls the same helper; folding into the
+helper fixes both and any future caller ([[slabbed-shared-predicate-half-fix-trap]]).
+
+| Tag | Detail |
+|---|---|
+| **RESOLVED (headless, RED-proven, adversarially verified)** | `LanternUnderTerrainSlabsHangerTest` — RED (lantern got -0.5 pre-fix) → green (0.0). Anti-jam regression guard (lantern under a lowered VANILLA slab still follows to -0.5) preserved. 7-agent workflow: all 3 attack angles SAFE, `shouldSkipOffset` is a pure namespace check that is false for all vanilla/log supports so the anti-jam path is byte-identical. 153/153 suite green incl. L8 anchor + smoosh-under-TS + DySpec. |
+| **LIVE-VERIFY** | Not yet confirmed against a real jar; forward-looking (fixes the dy computation, but a lantern placed on an older jar keeps its old rendered mesh until re-placed — same as every fix this session). |
+
+### L11-broader — REAL, probe-confirmed, DEFERRED: anchored TS slabs also over-lower objects STANDING on them, via a separate path
+
+The same L8/L10 anchor-widening leaks through a SECOND, broader code path that L11's fix does NOT
+cover. A throwaway probe (removed) placed a standing lantern, a stone full cube, and an oak fence
+on top of an anchored TS bottom slab and got **`standingLanternDy=-0.5 stoneDy=-0.5 fenceDy=-0.5`
+— all lowered.** These go through `shouldOffset` → `hasSlabInColumn`/`slabColumnYOffset`, whose
+`isAnchored(cursor)` checks now fire for an anchored TS slab (they never did before L8/L10). The
+stone case is especially concerning: L7's whole point was that opaque full cubes stay FLUSH on TS
+surfaces (world-hole prevention), and this re-lowers them.
+
+**NOT fixed this pass, and deliberately so** — the correct fix is genuinely hard and entangled:
+`directCustomSlabSupportDy` legitimately lowers objects that sit on a real TS BOTTOM_LIKE *combined*
+surface (that is its whole job), so "objects on a TS slab" is NOT uniformly "should be flush." The
+fix must distinguish "genuine TS combined lowered surface" (keep lowering) from "TS slab anchored
+via L8/L10 adjacency" (should stay flush) inside `hasSlabInColumn`/`slabColumnYOffset` — and any
+change there risks regressing L6b (TS-chain-anchor), L7 (world-hole), and the combined-slab
+behavior. Needs its own RED repro + a full L6b/L7/L8/DySpec regression pass before shipping, per
+VERIFICATION_PROTOCOL G3. **Real, scoped, deferred — not guessed at.** | BUG (probe-confirmed, deferred) |
+
 ### DODO flags recur in this session — investigated, evidence is ambiguous, NOT re-opened without more data
 
 106 DODO diagnostic flags across 21 unique positions this session, ALL matching the exact shape
