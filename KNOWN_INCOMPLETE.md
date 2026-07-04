@@ -83,6 +83,44 @@ The same goblin-test sweep found 140 `DODO` diagnostic hits; my working hypothes
 | **UNVERIFIED — Sodium specifically** | The patched mixin targets `net.fabricmc.fabric.impl.client.indigo.renderer.render.BlockRenderInfo` by class name. Julia's live setup runs **Sodium**, not vanilla Indigo. Sodium 0.6+ ships built-in FRAPI support and *may* provide its own class at that same fully-qualified name (Mixin would then still apply) — or it may not, in which case this fix is inert under her actual renderer and the hole would persist visually despite the logic being correct. **This was not checked and must be confirmed live** — if the hole is still visible on TEST 22 for a plain anchored dirt block (no Terrain Slabs), that means Sodium needs its own equivalent patch, a different and larger investigation. |
 | **Known residual gap (not fixed)** | A block lowered ONLY by live adjacency/column and not yet anchored (a narrow, mostly-transient window) is still uncovered — closing it fully would need the deeper dy resolution this method deliberately avoids for performance. 4 of the 83 live instances were this case. |
 
+## L8 — Slab resting vertically on a lowered slab support was never anchored ("pop upon breaking at the end")
+
+Julia, live, on the same TEST 22 session: "Check recorder. I got a pop upon breaking at the end."
+Recorder trace pinpointed a vertical stack of birch slabs: `(12,-56,10)` (ANCHORED, `vdy=-0.500`)
+was broken; `(12,-55,10)` directly above it — `anchor=none` for its ENTIRE lifetime — popped from
+`vdy=-0.500` to `vdy=0.000` in the very next sample, despite never being touched itself.
+
+**FIXED (`6cfc1ccd`, RED-proven both directions).** Root cause: `getYOffsetInner`'s slab branch
+already LIVE-derives −0.5 for a slab resting on a lowered TOP/DOUBLE support below
+(`hasLoweredNonSlabTopSupport`/`hasLoweredTopLikeSlabSupport`, `SlabSupport.java:918-919`) — but
+`isLoweredSideSlabVisual`, the ONLY function backing the persistent anchor qualifier
+(`qualifiesForLoweredSideSlabAnchor`), checked just `isAnchored(self) || isAdjacentSideSlabLowered`
+(HORIZONTAL neighbours only). The identical VERTICAL relationship was never wired into the anchor
+system at all — every OTHER category (ordinary full blocks, connecting blocks, block entities) has
+a vertical/column anchor lane; slabs never did. So a slab resting on a lowered support rendered
+correctly at PLACEMENT purely via the live read, but nothing persisted it — break the support and
+it has nothing to fall back on.
+
+Fix: `isLoweredSideSlabVisual` now also delegates to `isVerticallyLoweredSlabSource` (the same
+check `isLoweredSideSlabSource` already used to decide whether THIS slab is a valid lowering
+*source* for horizontal neighbours) — one authority for "is this slab visually lowered," reused
+both directions, matching this session's established pattern (`isLoweringTopLikeCeiling`,
+`isConnectingStructural`).
+
+**Bonus, PROVEN not assumed:** this also closes the separately-flagged `loweredDyLostAfterDoubleTarget`
+recorder finding (actionIds a14/a15 — a Terrain-Slabs-owned slab placed on an anchored TS DOUBLE
+slab rendered vanilla `dy=0.0`). Same missing-vertical-anchor-lane bug, just gated behind
+`CompatHooks.shouldSkipOffset` until the anchor exists (the `ecdf8931` TS-chain-anchor fix already
+lets an anchored TS slab bypass that gate). Verified by writing a dedicated headless
+TS-flavored repro (`terrainSlabsOwnedSlabRestingOnAnchoredDoubleSupportAnchorsAndRenders`), NOT by
+assuming the shared code path made it so.
+
+| Tag | Detail |
+|---|---|
+| **RESOLVED (headless, RED-proven)** | `SlabOnSlabVerticalAnchorTest` — 4 methods: the break-pop repro (RED without the fix, exact expected assertion), a flat-on-flat regression guard, a BOTTOM-type-support regression guard (matches `hasLoweredTopLikeSlabSupport`'s own `isBottomSlab` exclusion — only TOP/DOUBLE supports propagate), and the TS-flavored a14/a15 repro. All 4 confirmed RED pre-fix / green post-fix via `git stash`. 141/141 suite green. |
+| **LIVE-VERIFY** | Not yet confirmed against a real jar. Forward-looking only: `addAnchor` fires at `Block.onPlaced`, so this fixes NEW placements going forward — it does not retroactively anchor slabs already placed in an existing world/save before this fix ships (same limitation as every other anchor-widening fix this session). |
+| **Untouched by this fix (by design)** | A slab resting on a BOTTOM-type support does not anchor vertically, matching `hasLoweredTopLikeSlabSupport`'s existing exclusion — a BOTTOM slab isn't itself "sunk," so nothing should propagate upward from it. Confirmed via a dedicated regression test, not just inferred. |
+
 ---
 
 ## 1. Real bugs — DEFERRED (designed, not shipped; need work or a valid fixture)
