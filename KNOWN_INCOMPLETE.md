@@ -202,20 +202,52 @@ of its own; only the insert path (`onUseWithItem`) does.
 |---|---|
 | **RESOLVED (mixin-verified)** | `HEADLESS-ONLY` for the mixin-applies proof (147/147, server boot validates the exact erased generic descriptor). Rendered/replicated particle position is `UNVERIFIED` (client-only), same evidence level as every other particle fix this session. |
 
-### TS hanging lantern "gap" — INVESTIGATED, model/outline numbers are internally consistent
+### Hanging lantern "gap" — ROOT CAUSE NARROWED to a client-render cache/live mismatch, not yet fixed (needs live instrumentation)
 
-Julia: "TS hanging lantern gap (not when chained though)." Recorder showed a hanging lantern under
-a lowered TS bottom-type slab with `visualDy=-0.500` but `outlineMinY=-0.438` — initially looked
-like a model/outline mismatch (the exact disease class multiple fixes this session have targeted),
-but re-derived the numbers: `-0.438 = -0.5 + 0.0625`, and `0.0625` (1/16) matches vanilla's own
-HANGING lantern shape, whose native bottom is NOT at Y=0 (a chain-link visually starts 1 pixel
-down). `outlineMinY` is an ABSOLUTE min-Y (native shape + dy), while `visualDy` is a pure offset —
-comparing them directly was comparing the wrong things. **The model/outline dy values are
-internally consistent; this is very likely not the bug.** Could not identify a different candidate
-cause from the recorder data alone (only vertical model/outline/collision fields are captured,
-not a rendered screenshot showing the specific gap, and no horizontal neighbour geometry near the
-reported positions). **Needs either a close-up screenshot of the actual visible gap, or the exact
-block coordinates, before this can be root-caused.** | UNVERIFIED (investigation inconclusive) |
+First pass (TS-slab-ceiling lantern): recorder showed `visualDy=-0.500` but `outlineMinY=-0.438` —
+re-derived and found this internally consistent (native hanging-lantern shape offset, not a bug).
+**Superseded by a second, close-up screenshot Julia provided of a DIFFERENT, simpler structure**
+(a 2-tall oak-log post + a hanging lantern, no Terrain Slabs involved at all — confirms this is not
+TS-specific): the `/slabdy` readout for the SUPPORT block itself (the log the lantern hangs from)
+showed an internal contradiction: `dy=-0.500` (text field) but `outline=[0.000,-1.000,0.000 ->
+1.000,0.000,1.000]` (a full **-1.000** Y-shift, not -0.5) for the SAME block, at the SAME instant —
+and the diagnostic overlay flagged that exact position `FLAGS: DODO`.
+
+**This is a genuine, real bug** (not a units-comparison mistake like the first pass): the same
+block's *reported* dy and its *actual rendered/outline* dy disagree by a full half-block. That
+single fact explains both symptoms at once — the visible lantern gap (it correctly hangs -0.5
+below whatever it reads from its support, but the support is actually rendered a further -0.5
+lower than that reading), and the DODO flag (an internally-inconsistent lowered block is exactly
+what that heuristic looks for).
+
+**Most likely mechanism, not yet confirmed:** `SlabSupport.getVisualYOffset` maintains a
+client-side cache (`CLIENT_VISUAL_Y_OFFSETS`) that the chunk-mesh render worker (running on
+`ChunkRendererRegion`, not a `ClientWorld`) reads preferentially instead of recomputing — see the
+method's own docblock and `SlabbedDependentRerenderMixin` ("Fix 3: break-jump... a stale baked
+mesh"). If some event changes a block's true dy without triggering the dependent-rerender pass for
+that exact position, the render worker can bake a stale value into the mesh while later live
+queries (the `/slabdy` overlay, which runs on the real `ClientWorld` and recomputes fresh) report
+the current, correct value — exactly the split observed.
+
+**Could not reproduce headlessly, methodically, after 2 attempts:**
+1. Cantilevered full block anchored beside a dirt-on-slab source, stacked log, hanging lantern —
+   `getYOffset`/`getVisualYOffset` agreed at -0.5 everywhere, no bug.
+2. Post standing directly on a bottom slab, stacked log, hanging lantern — same, no bug.
+
+Julia confirmed the real structure was "built fresh in one go, nothing broken/replaced" — ruling
+out a complex edit history as the trigger. **The structural reason headless reproduction keeps
+failing: a server-side gametest's `getVisualYOffset` call never exercises the actual stale-cache
+code path** (it takes neither the `ClientWorld` branch nor the `ChunkRendererRegion` cache-read
+branch — a plain `ServerWorld` always falls through to a fresh compute). This bug class may be
+**fundamentally impossible to reproduce or prove via `./gradlew runGameTest`** — it needs either a
+live client-side debugging session (inspecting the actual cache contents at the moment the gap
+appears) or a new, dedicated diagnostic tool built into the mod itself (e.g., a `/slabdy` variant
+that prints the CACHED value alongside the fresh one for a targeted position, so a live tester can
+directly observe the divergence Julia is seeing on screen).
+
+**Not fixed. Not guessed at.** Matches this project's own established caution for the closely
+related GH#22 compound-depth item (1a, below): "not a one-liner, deferred rather than guessed."
+| UNVERIFIED (root cause narrowed, confirmed as real via a live reading, not yet reproducible headlessly) |
 
 ### DODO flags recur in this session — investigated, evidence is ambiguous, NOT re-opened without more data
 
@@ -237,6 +269,14 @@ already-known gap, not a new one). | UNVERIFIED (ambiguous evidence, needs more 
 **Update, TEST 26:** Julia: "I don't see the dodo anymore." Informal/casual confirmation, not an
 exhaustive re-sweep — treating as a good sign, not a closed item. Leaving this row's tag as-is
 (ambiguous evidence) rather than upgrading to RESOLVED off a single casual observation.
+
+**Update, same session, real DODO found:** the very next screenshot (an oak-log post) DID show a
+`FLAGS: DODO` on a block with a confirmed real bug — see "Hanging lantern gap" above. That
+specific DODO instance is NOT the L7 face-culling class this section was originally about; it's a
+genuine dy-reporting inconsistency (text says -0.5, actual outline says -1.0) on an internally
+contradictory block. So "DODO" as a flag can mean at least two different underlying diseases
+(L7's culling gap, and this newly-found cache/live dy mismatch) — don't assume every future DODO
+flag is the same root cause without checking its own text-vs-outline numbers first.
 
 ### Security fix, found while investigating this round — recorder manifest.json credential leak
 
