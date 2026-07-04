@@ -7,23 +7,30 @@
 
 - **Branch:** `main` (Julia's PRIMARY worktree — this checkout IS main)
 - **Worktree:** `/Users/joolmac/CascadeProjects/Slabbed`
-- **HEAD:** `d16a5944` (run `git rev-parse --short HEAD` for the exact tip).
+- **HEAD:** run `git rev-parse --short HEAD` for the exact tip (this doc was written in the same
+  commit batch as the `0.5.0-beta.1` version cut — see spine entry dated 2026-07-04, "Cut
+  0.5.0-beta.1").
 - **Minecraft:** 1.21.11 · **Loader:** Fabric · **Java:** 21
-- **Version string in tree:** `mod_version=0.3.0-beta.2` (unchanged — see Julia decision Q2)
+- **Version string in tree:** `mod_version=0.5.0-beta.1` (bumped from `0.3.0-beta.2` — decision Q2
+  below is now RESOLVED, see the spine entry for the full archaeology).
 - **Pushed to `origin/main`** (was 61 commits local-only through `d16a5944`; see spine for the
   push date/tag). If this line still says "local only," the push described in the spine entry
   below did not happen yet — check `git status` / `git log origin/main..HEAD` before trusting it.
-- **Latest staged jar:** `SLABBED TEST 23.jar` (Modrinth jar-swap profile, Slabbed + Terrain
-  Slabs; older `SLABBED TEST N` jars disabled, not deleted). Not yet live-confirmed by Julia.
+- **Latest staged jar:** `SLABBED TEST 24 (v0.5.0-beta.1).jar` (Modrinth jar-swap profile, Slabbed
+  + Terrain Slabs; older `SLABBED TEST N` jars disabled, not deleted). Not yet live-confirmed by
+  Julia — see CHANGELOG.md's new "Pending live confirmation" section for exactly which fixes in
+  this build still need her eyes.
 
 ## Status: headless-green (141/141), needs live confirmation of the newest fixes
 
 Full suite at HEAD: **141/141 gametests green** (`./gradlew runGameTest`, fresh, multiple runs).
 Tree clean. Everything through `SLABBED TEST 22` has been through at least one live Modrinth
 jar-swap pass (see the LIVE TEST results in `KNOWN_INCOMPLETE.md` — L1 through L7 all have a live
-round). **The L8 vertical slab-on-slab anchor fix (`6cfc1ccd`, this session's last fix) is
-headless-only — not yet live-confirmed.** Particle work (candle particles, `11574591`) is
-client-render — headless proves the mixin wiring, the rendered position needs Julia's eyes.
+round). **The L8 vertical slab-on-slab anchor fix (`6cfc1ccd`) is headless-only — not yet
+live-confirmed.** Particle work (candle particles, `11574591`) is client-render — headless proves
+the mixin wiring, the rendered position needs Julia's eyes. This version bump itself
+(`gradle.properties`, `CHANGELOG.md`, the stale `indium` manifest cleanup) touched zero
+`SlabSupport`/mixin code — no new behavior to verify from this specific phase.
 
 Suite count lineage: 59 (convergence close) → 95 (overnight cohesion) → 107 (dy spec + smoosh-TS)
 → **141** (this arc: +2 connecting-block/BE cantilever, +3 up-face-edge combine guard, +2
@@ -171,22 +178,41 @@ intent-mixin remap to any lowered dy. `UseOnCombineVsExtendPlacementTest` must s
 ## Open Julia decisions
 
 1. **Release-line residue:** merge the rest of `release/mc1.21.11-0.4.0-beta.3` (`eab0d786`,
-   `622bac6a`) or stay lean? (Note: `eab0d786`'s `/slabdy` restore is now effectively SUPERSEDED
-   — this session re-derived a richer, always-shipped `/slabdy`. The residue that remains is the
-   ~123 SlabSupport lines + richer TerrainSlabsHotfixTest + Indium-recommendation removal.)
-2. **Version string for the next main-cut release:** tree says `0.3.0-beta.2`; the release line
-   reached `0.4.0-beta.3`; main now has that line's fixes PLUS this session's never-pop matrix,
-   BE height-lock, state-change guard, redstone-torch particles, and always-shipped `/slabdy`.
-3. **Stairs (class 12):** main lowers stairs visually (−0.5) with vanilla collision — a WYSIWYG
+   `622bac6a`) or stay lean? **Narrowed:** diffed both real functional fixes on that branch
+   (`42002295` DODO/world-hole, `85537dcd` powder-snow) against current `main` — both are already
+   present independently. The Indium-recommendation removal (`622bac6a`) was ported directly
+   (2026-07-04, no behavior change). What's left unmerged is only the richer
+   `TerrainSlabsHotfixTest` fixture and dev-runtime `build.gradle` tweaks from `eab0d786`/`85537dcd`
+   — low-value, main's own test coverage already exceeds it. Recommend: stay lean, close this item.
+2. **~~Version string for the next main-cut release~~ — RESOLVED 2026-07-04.** Bumped to
+   `0.5.0-beta.1` ("Beta 5" — skips the retracted/pulled `0.4.0-beta.3`). Full archaeology (why
+   `0.4.0` doesn't count, and proof main isn't missing anything from that lineage) is in the spine
+   entry "Cut `0.5.0-beta.1`."
+3. **NEW — cowork cross-project audit findings not acted on (2026-07-04), need your call:**
+   - **8 sibling Slabbed worktrees have July-2-session commits never pushed to GitHub**
+     (`Slabbed-1211-slab-log-dodo-log-fix`, `Slabbed-countered-compat-latest`, `Slabbed-laghotfix`,
+     `Slabbed-neoforge-1.21.1-port`, `Slabbed-phase19-clean-publish`, `Slabbed-phase19-integrate`,
+     `Slabbed-port-26.1.2`, `Slabbed-port-26.2`). No data is broken, but none of it is backed up
+     anywhere but this machine. Want these pushed as backup branches (not merged, just pushed)?
+   - **`Slabbed-laghotfix`** has a file mid-edit the audit describes as explicitly marked "yours,
+     do not touch" in that branch's own notes — needs your decision before it can move, not mine.
+   - **Three branches aiming at the same 1.21.1 release goal** (`claude-1211port-candidate`,
+     `phase19-clean-publish`, `phase19-integrate`) — the audit calls these "ripe for combining."
+     Worth a dedicated consolidation pass, but that's a real decision (which branch is
+     authoritative) not something to guess at.
+   - None of the above touch `main` (this worktree) or block the `0.5.0-beta.1` cut above — they're
+     listed here so they don't silently fall off the radar, per the standing "don't drop findings"
+     rule.
+4. **Stairs (class 12):** main lowers stairs visually (−0.5) with vanilla collision — a WYSIWYG
    mismatch. Port lowered-stair collision-follow (port262 `fcd8aba3`) or exclude stairs from
    visual lowering?
-4. **Chains (class 11):** keep the reach-up (+0.5) ruling and scope future work to the separate
+5. **Chains (class 11):** keep the reach-up (+0.5) ruling and scope future work to the separate
    lantern-clipping complaint only?
-5. **Hanging signs** FOLLOW a lowered support above (via `15e35d91`). Keep, or scope-revert (drop
+6. **Hanging signs** FOLLOW a lowered support above (via `15e35d91`). Keep, or scope-revert (drop
    `HangingSignBlock` from `isAlwaysCeilingHungDecoration`)? (Related to the smoosh-under-TS root
    cause above — the follow lane and the ceiling-hung dy share `ceilingHungDecorationDy`.)
-6. **−1.0 combine-vs-extend fix mechanism** (see section above); then register `316720ea`.
-7. **NEW — overlay default on release jars:** keep the passive overlay ON on test builds and rely
+7. **−1.0 combine-vs-extend fix mechanism** (see section above); then register `316720ea`.
+8. **Overlay default on release jars:** keep the passive overlay ON on test builds and rely
    on `-Dslabbed.targetDyOverlay=false` for a clean release cut, or flip the compiled default to
    off? (Current: ON by default per Julia's "shouldn't have to invoke it" feedback.)
 

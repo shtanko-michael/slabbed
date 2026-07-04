@@ -10,6 +10,63 @@
 
 ---
 
+## 2026-07-04 — Cut `0.5.0-beta.1`: cowork cross-project audit review + version-number archaeology + release cut
+
+- **Branch:** `main` · **base:** `d16a5944` (prior HANDOFF/SPINE refresh) · **MC:** 1.21.11 ·
+  **staged jar:** `SLABBED TEST 24 (v0.5.0-beta.1).jar`.
+- Julia had a separate "cowork" agent produce a cross-project audit
+  (`~/CascadeProjects/Project-Audit-Report-2026-07-04.html`) covering the whole `CascadeProjects`
+  folder (Latitude + Slabbed + Altitude + lilt-voice) and asked to apply the Slabbed-relevant
+  findings, then cut one consolidated version for this session's whole fix arc — her proposed name
+  was "Slabbed 0.5.0-beta.1 ('Slabbed Beta 5')," with an explicit "or 6, I lost track."
+- **Version-number archaeology (the actual point of doing this instead of guessing):** `main`'s
+  `gradle.properties` has said `mod_version=0.3.0-beta.2` throughout this whole session. Checking
+  git tags/branches directly (not memory) found why: `release/mc1.21.11-0.4.0-beta.3` is a
+  **sibling branch**, not an ancestor of `main` (common ancestor `6da1643e`, 2026-06-07) — and its
+  own tip commit says, verbatim, *"holed 0.4.0-beta.3 pulled from Modrinth/CF; 0.3.0 now latest,
+  next release cuts from 42002295."* 0.4.0-beta.3 was a real published-then-retracted release after
+  a critical world-hole bug; the project's own decision at the time was to stop counting it. Diffed
+  the two real functional fixes on that abandoned branch (`42002295` DODO/world-hole, `85537dcd`
+  powder-snow) against `main`'s current code line-by-line — **both are already present on `main`
+  via independent commits**, so nothing was silently missing. Confirms Julia's own guess: skipping
+  0.4.0 (tainted/retracted, and also already spent on OTHER ports' `[0.4.0]`/`[0.4.2]` CHANGELOG
+  entries) and cutting `0.5.0-beta.1` is correct — **"Beta 5," not 6.**
+- **One real, tiny gap found by that same diff, fixed:** the abandoned branch had already dropped
+  the stale `indium` recommendation (`622bac6a`, "Sodium 0.6+ ships FRAPI") from `fabric.mod.json`
+  and a doc comment in `OffsetBlockStateModel.java`; that cleanup never made it back to `main`.
+  Ported both edits directly (no code-behavior change, 141/141 still green).
+- **Adversarial pass on the CHANGELOG before renaming `[Unreleased]` → `[0.5.0-beta.1]`:** cross-
+  checked every "Fixed" bullet against `KNOWN_INCOMPLETE.md`'s own live-verification tags rather
+  than assume the batch was uniformly solid. Found the CHANGELOG would have silently dropped the
+  "not yet live-confirmed" caveat for 5 items (candle particle rendering, the hopper/chest chain
+  fix, the TS chain-anchor break-pop fix, the Sodium-unverified see-through-seam cull fix, and
+  today's brand-new L8 vertical-anchor fix) the moment the section stopped being called
+  "Unreleased." Added an explicit "### Pending live confirmation" subsection naming all five,
+  rather than either blocking the release on them or quietly overclaiming. This is the same
+  discipline as [[slabbed-verification-protocol-mandatory]] G5, applied to a release note instead
+  of a code fix.
+- **Explicitly NOT done, and why:** the cowork audit also flagged (a) 8 sibling Slabbed worktrees
+  with July-2-session commits never pushed to GitHub (data-loss risk if this machine were lost),
+  (b) a `Slabbed-laghotfix` file mid-edit explicitly marked "Julia's, do not touch" awaiting her
+  decision, and (c) three branches (`claude-1211port-candidate`, `phase19-clean-publish`,
+  `phase19-integrate`) all aiming at the same 1.21.1 release goal, "ripe for combining." None of
+  these were acted on — pushing to a remote and merging/consolidating branches are both
+  hard-to-reverse, judgment-call actions outside this session's scope (this session only ever
+  touched the `main` 1.21.11 Fabric worktree). Surfaced to Julia as decisions needed, not resolved
+  silently one way or the other.
+- **Proof:** `./gradlew runGameTest` — 141/141 green, unchanged by this phase's edits (version
+  string, CHANGELOG, manifest cleanup only — zero `SlabSupport`/mixin changes). Build succeeds,
+  jar staged.
+- **Lesson for next time:** the multi-port shared CHANGELOG.md already had `[0.4.0]`/`[0.4.2]`
+  headers for OTHER ports' releases before `main` ever reached them — a shared changelog across
+  diverged version lines can make a branch's own next-version number non-obvious from the file
+  alone. When in doubt about a version number in this repo, check tag ancestry
+  (`git merge-base --is-ancestor`) against the actual working branch, not just the highest number
+  seen anywhere in tags/branches/changelogs — several of those may belong to abandoned or sibling
+  lines.
+
+---
+
 ## 2026-07-04 — Live-test feedback loop (TEST 14→23) + mandatory verification protocol on `main` (26 commits, 141/141)
 
 - **Branch:** `main` · **HEAD:** `d16a5944` · **base:** `18e3d7ab` · **MC:** 1.21.11 · pushed to
