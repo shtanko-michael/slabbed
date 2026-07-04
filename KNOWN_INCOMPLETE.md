@@ -144,7 +144,7 @@ custom-shape one, so the shim reproduces it faithfully). Fix: `slabbed$slabTopSo
 
 | Tag | Detail |
 |---|---|
-| **RESOLVED (headless, RED-proven, empirically confirmed)** | `RedstoneGateOnTerrainSlabsPlacementTest`. RED without the fix (assert `isSideSolid(UP, RIGID)` fails); 143/143 green with it. |
+| **RESOLVED (headless, RED-proven, empirically confirmed); LIVE-CONFIRMED** | `RedstoneGateOnTerrainSlabsPlacementTest`. RED without the fix (assert `isSideSolid(UP, RIGID)` fails); 143/143 green with it. Julia, TEST 26: "comparator/repeater fixed." |
 | **Broader than reported** | The fix patches the generic `isSideSolid` method, not something repeater/comparator-specific — any other block whose placement validity relies on this same vanilla check (buttons, pressure plates, rails, tripwire hooks, etc.) is fixed too, not just the two Julia named. |
 
 ### L10 — Decorative objects resting on a support had NO anchor coverage at all ("pop upon breaking at the end")
@@ -167,7 +167,7 @@ freeze.
 |---|---|
 | **RESOLVED (headless, RED-proven)** | `DecorativeObjectSupportAnchorTest` — 4 methods: candle-on-slab repro, trapdoor-on-fence repro, flat-candle regression guard, hanging-lantern regression guard (proves the ceiling-attached exclusion doesn't silently no-op — the lantern's own dy is asserted -0.5 via a genuinely lowered support before checking it does NOT anchor). All RED pre-fix / green post-fix via `git stash`. 147/147 suite green. |
 | **Systemic, not per-block** | The qualifier is generic (any uncovered subject with negative live dy), so it also covers buttons/rails/pressure plates/redstone components etc. without needing a dedicated test per block type — same reasoning already applies. |
-| **LIVE-VERIFY** | Not yet confirmed against a real jar; forward-looking only (fixes new placements, does not retroactively anchor existing world state). |
+| **LIVE-VERIFY — CONFIRMED as forward-looking-only, not a bug** | Julia reported "candles still pop" on TEST 26 — asked whether the candle was placed fresh on TEST 26 or was an existing one from an earlier session; confirmed it was an EXISTING/old candle, placed before this fix shipped. This is exactly the documented limitation (fixes new placements only, does not retroactively anchor existing world state), not a fix failure. No further action needed — will resolve once that candle is broken and re-placed. |
 
 ### Brewing stand particles too high — FIXED, same class as candle/redstone-torch
 
@@ -233,6 +233,35 @@ evidence.** Needs either the exact coordinates of the visible hole, or confirmat
 renderer Julia is running (the L7 ledger entry already flags Sodium's FRAPI-compat path as
 UNVERIFIED for this exact mitigation — if that's the actual cause, this is a duplicate of that
 already-known gap, not a new one). | UNVERIFIED (ambiguous evidence, needs more data) |
+
+**Update, TEST 26:** Julia: "I don't see the dodo anymore." Informal/casual confirmation, not an
+exhaustive re-sweep — treating as a good sign, not a closed item. Leaving this row's tag as-is
+(ambiguous evidence) rather than upgrading to RESOLVED off a single casual observation.
+
+### Security fix, found while investigating this round — recorder manifest.json credential leak
+
+While reading `RECORDER_REVIEW.md` for context on the placement-snap gap below, found that its
+own **H1 finding (documented 2026-07-03) had never actually been fixed**: `manifest.json` wrote
+`sun.java.command` (the full launcher command line) completely unredacted — for a real
+Microsoft-authenticated client this includes `--accessToken` (a live JWT), `--uuid`, and `--xuid`
+as plain launch arguments, sitting in the same directory as `session.jsonl`, which this entire
+live-test loop has been sharing routinely. **FIXED (`17d6e480`).** `redactJavaCommand` replaces
+the value following any sensitive launch flag before the manifest is written. RED-proven at
+*compile time* (the test cannot compile without the method existing); 149/149 green. Julia may
+want to consider rotating her Microsoft access token given prior manifest.json files may have
+been exposed — her call, not something I can act on.
+
+### TS-cantilever placement snap — CONFIRMED as a recurrence of already-known L3, not a new regression
+
+Julia, TEST 26: "When placing a TS on a cantilevered lowered TS, I get the brief snapping down."
+Cross-checked against the existing L3 row (top of this file, from the 2026-07-03 LIVE TEST 14
+results): "Placement 'snap': a block placed on a TS surface renders at grid for ~1 frame, then
+drops to the lowered position... Client placement-prediction gap... Not headless-detectable." This
+is the SAME gap, encountered in a specific geometry (TS-on-cantilevered-TS), not something my
+recent fixes touched or regressed — L3 was never fixed, only documented. Asked Julia whether to
+attempt the harder client-side placement-prediction fix now; **she chose to leave it deferred.**
+Still open, still needs "a client placement-prediction dy hook" per L3's original scope — not
+touched this round.
 
 ---
 
