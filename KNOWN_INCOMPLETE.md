@@ -180,20 +180,27 @@ spawn and adds `getVisualYOffset`, mirroring the existing mixins exactly.
 |---|---|
 | **RESOLVED (mixin-verified)** | `HEADLESS-ONLY` for the mixin-applies proof (147/147, server boot validates the exact target signature — would crash on a wrong intermediary name), same evidence level precedent as the candle fix. Rendered particle position is `UNVERIFIED` (client-only). |
 
-### Decorated pot particles — INVESTIGATED, NOT FOUND, still open
+### Decorated pot particles — FIXED (`5e5dd0ef`) once Julia named the trigger
 
-Julia: "Decorated pot particles when activating object are in vanilla position 0.5+ when they
-should be lowered like the pot." Checked every vanilla class involved in decorated-pot behavior
-via real bytecode: `DecoratedPotBlock` (all methods, including `onUseWithItem`/`onProjectileHit`),
-`DecoratedPotBlockEntity` (all methods, including `wobble`/`onSyncedBlockEvent`), and the
-client-only `DecoratedPotBlockEntityRenderer` (grepped decompiled bytecode for any `particle`
-reference). **Found no particle-spawning code path anywhere in the decorated pot's own classes** —
-unlike candles/torches/brewing stands, `DecoratedPotBlock` does not even override
-`randomDisplayTick`. Genuinely unresolved: either this is a different/misidentified block, the
-particle comes from a generic (non-block-specific) interaction-feedback system I have not found,
-or something else is going on. **Needs a screenshot of the exact moment/particle, or the specific
-action that triggers it, before this can be root-caused** — declining to guess-fix code I could
-not locate. | UNVERIFIED (investigation exhausted, not reproduced) |
+Initial investigation checked `DecoratedPotBlock.onUse`/`onProjectileHit`, `DecoratedPotBlockEntity`
+(`wobble`/`onSyncedBlockEvent`), and the client-only renderer — found no particle-spawning code in
+any of them, because none of those are the right method. Asked Julia what specifically triggers
+it; she answered "Particles generate when right clicking pot or stashing item" — the "stashing"
+half pointed at `DecoratedPotBlock.onUseWithItem`, which I had read but stopped decompiling too
+early (its bytecode continues past the `wobble()` call into a `ServerWorld.spawnParticles`
+call I'd missed). Confirmed via `javap`: it spawns a `DUST_PLUME` burst at `pos.getY() + 1.2`,
+grid height, no dy awareness — a genuinely different disease shape from the candle/redstone-torch/
+brewing-stand fixes (a server-side interaction-triggered burst via `ServerWorld.spawnParticles`,
+not a client-only `randomDisplayTick` ambient particle).
+
+**Lesson:** exhausting the classes you can think of is not the same as exhausting the actual code
+path — asking the one clarifying question ("what specifically triggers this") found the right
+method in one pass where guessing hadn't. Right-click-to-eject (`onUse`) genuinely has no particle
+of its own; only the insert path (`onUseWithItem`) does.
+
+| Tag | Detail |
+|---|---|
+| **RESOLVED (mixin-verified)** | `HEADLESS-ONLY` for the mixin-applies proof (147/147, server boot validates the exact erased generic descriptor). Rendered/replicated particle position is `UNVERIFIED` (client-only), same evidence level as every other particle fix this session. |
 
 ### TS hanging lantern "gap" — INVESTIGATED, model/outline numbers are internally consistent
 
