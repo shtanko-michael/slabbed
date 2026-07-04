@@ -10,6 +10,47 @@
 
 ---
 
+## 2026-07-04 — Lantern-under-TS gap: cache theory refuted, real L8/L10 regression found + fixed (L11), broader leak deferred (153/153)
+
+- **Branch:** `main` · **base:** `cd564fb7` (0.5.0-beta.1 release) · **MC:** 1.21.11 · **staged
+  jar:** `SLABBED TEST 28 (v0.5.0-beta.1).jar`.
+- Multi-round live investigation of a hanging-lantern gap under a Terrain Slabs slab that resisted
+  several theories. The arc, honestly:
+  1. First theory (client-render cache staleness, folded into the deferred L3 "placement snap"):
+     **refuted** once the new cache-vs-fresh `/slabdy` diagnostic (built at Julia's request, commit
+     `aff8db80`) showed `cache=-0.500 fresh=-0.500` live — no staleness at all.
+  2. Along the way, found and fixed a REAL but separate bug in the debug tool itself: `/slabdy`'s
+     outline display double-applied the dy offset (`0bf59d56`), which explains the earlier
+     "internally inconsistent oak log" finding — that was the tool lying, not a real dy bug. Ledger
+     corrected.
+  3. Real root cause (L11, `6c31edf1`), found by a 7-agent adversarial workflow: a hanging lantern
+     under a cantilevered TS slab lowered -0.5 via `loweredSlabUndersideSupportDy`, which had no
+     `shouldSkipOffset` guard — while the hanging SIGN stayed flush because `ceilingHungDecorationDy`
+     already has that guard. **A self-inflicted regression from THIS session's own L8/L10
+     anchor-widening**, which made cantilevered TS slabs anchorable for the first time (before,
+     the helper returned 0.0 for the un-anchored TS slab and the lantern stayed flush). TS renders
+     its slabs flush, so following the anchor to -0.5 opened the gap.
+- **Fix folded the invariant INTO the shared helper** (not the one caller), because the
+  completeness critic found a second unguarded consumer (object-standing-on-a-TOP/DOUBLE-slab
+  lane) — the shared-predicate half-fix lesson ([[slabbed-shared-predicate-half-fix-trap]]) applied
+  again. All 3 workflow attack angles came back SAFE (the `shouldSkipOffset` namespace check is
+  false for every vanilla/log support, so the anti-jam path is byte-identical).
+- **L11-broader, deferred honestly:** a probe confirmed a SECOND leak of the same L8/L10 root
+  cause — standing objects, stone cubes, and fences on an anchored TS slab ALSO over-lower via
+  `hasSlabInColumn`/`slabColumnYOffset` (the stone case re-opens L7's world-hole concern). NOT
+  fixed this pass: the correct fix must distinguish a genuine TS combined-lowered surface (keep
+  lowering — `directCustomSlabSupportDy`'s job) from an L8/L10-adjacency-anchored TS slab (stay
+  flush), and touching `hasSlabInColumn` risks regressing L6b/L7/combined-slab. Logged as a real,
+  scoped, deferred bug per VERIFICATION_PROTOCOL G3.
+- **Process note:** ultracode was engaged for this arc; the Workflow tool's 3-phase
+  (trace → adversarial attack → completeness critic) structure directly caught the half-fix trap
+  that a solo fix would have shipped. Value delivered exactly where the standing directive predicts.
+- **Proof:** `./gradlew runGameTest` — 153/153 green throughout (up from 149: +2 lantern-under-TS,
+  +1 slabdy outline double-offset, +1 slabdy cache diagnostic, +2 recorder redaction — net across
+  the sub-arc). Every fix RED-first proven.
+
+---
+
 ## 2026-07-04 — TEST 24 live-test round: L9/L10 fixes, 3 open findings surfaced honestly (147/147)
 
 - **Branch:** `main` · **base:** `dc16b8ca` (0.5.0-beta.1 release cut) · **MC:** 1.21.11 ·

@@ -8,37 +8,38 @@
 - **Branch:** `main` (Julia's PRIMARY worktree — this checkout IS main)
 - **Worktree:** `/Users/joolmac/CascadeProjects/Slabbed`
 - **HEAD:** run `git rev-parse --short HEAD` for the exact tip (this doc was last written in the
-  same commit batch as the L9/L10 fixes — see spine entry dated 2026-07-04, "TEST 24 live-test
-  round").
+  same commit batch as the L11 lantern-under-TS fix — see spine entry dated 2026-07-04,
+  "Lantern-under-TS gap").
 - **Minecraft:** 1.21.11 · **Loader:** Fabric · **Java:** 21
 - **Version string in tree:** `mod_version=0.5.0-beta.1` (bumped from `0.3.0-beta.2` — see the
   "Cut 0.5.0-beta.1" spine entry for the full archaeology).
-- **`origin/main` was pushed through `dc16b8ca`** (the 0.5.0-beta.1 release cut). Commits since
-  (L9/L10 fixes, brewing stand fix, ledger updates) are local-only — check `git log
-  origin/main..HEAD` before trusting either state, don't assume.
-- **Latest staged jar:** `SLABBED TEST 25 (v0.5.0-beta.1).jar` (Modrinth jar-swap profile, Slabbed
+- **`origin/main` was pushed through `dc16b8ca`** (the 0.5.0-beta.1 release cut). Everything since
+  (L9/L10/L11 fixes, particle fixes, /slabdy diagnostic + double-offset fix, recorder redaction,
+  ledger/doc updates) is local-only — check `git log origin/main..HEAD` before trusting either
+  state, don't assume.
+- **Latest staged jar:** `SLABBED TEST 28 (v0.5.0-beta.1).jar` (Modrinth jar-swap profile, Slabbed
   + Terrain Slabs; older `SLABBED TEST N` jars disabled, not deleted). Not yet live-confirmed by
   Julia.
 
-## Status: headless-green (147/147), needs live confirmation of the newest fixes
+## Status: headless-green (153/153), needs live confirmation of the newest fixes
 
-Full suite at HEAD: **147/147 gametests green** (`./gradlew runGameTest`, fresh, multiple runs;
-141→147 this round: +2 L9 redstone-gate-on-TS, +4 L10 decorative-object-anchor). Tree clean.
-Everything through `SLABBED TEST 22` has been through at least one live Modrinth jar-swap pass
-(see the LIVE TEST results in `KNOWN_INCOMPLETE.md` — L1 through L7 all have a live round). **L8,
-L9, L10, and the brewing-stand particle fix are all headless-only — not yet live-confirmed** (TEST
-24's live round happened AFTER L8 shipped in TEST 23, and found L9/L10 as NEW bugs, so none of
-those three fixes have been re-tested live yet). Three findings from the TEST 24 sweep
-(decorated pot particles, TS hanging lantern gap, recurring DODO flags) were investigated and
-explicitly could NOT be root-caused from the evidence available — see `KNOWN_INCOMPLETE.md`'s
-"LIVE TEST 24 results" section; each needs a screenshot of the exact artifact or specific
-coordinates before further work, not a guess. This version bump itself
-(`gradle.properties`, `CHANGELOG.md`, the stale `indium` manifest cleanup) touched zero
-`SlabSupport`/mixin code — no new behavior to verify from this specific phase.
+Full suite at HEAD: **153/153 gametests green** (`./gradlew runGameTest`, fresh, multiple runs).
+Tree clean. Everything through `SLABBED TEST 22` has had at least one live Modrinth jar-swap pass.
+**Live-confirmed this session:** L9 (redstone gate on TS) and the decorated-pot particle fix
+(Julia, TEST 26); candles confirmed fixed (TEST 27, an old candle was the only apparent failure —
+expected forward-looking-only limitation). **Headless-only / not yet live-confirmed:** L8, L10,
+L11, brewing-stand + candle-cake particles. **L11 (lantern-under-TS gap) is the headline of the
+latest sub-arc** — a self-inflicted regression from L8/L10 (anchor-widening made TS slabs
+anchorable, and the lantern's dy lane lacked the `shouldSkipOffset` guard the hanging-sign lane
+already had). Root-caused by a 7-agent adversarial workflow, fixed by folding the guard into the
+shared helper. **A related BROADER leak is DEFERRED (L11-broader):** objects/stone/fences STANDING
+on an anchored TS slab also over-lower via a separate path — real (probe-confirmed) but entangled
+with L6b/L7/combined-slab, so not fixed blind; see `KNOWN_INCOMPLETE.md`.
 
 Suite count lineage: 59 (convergence close) → 95 (overnight cohesion) → 107 (dy spec + smoosh-TS)
-→ **141** (this arc: +2 connecting-block/BE cantilever, +3 up-face-edge combine guard, +2
-TS-chain-anchor, +3 slab-height-step-cull, +4 vertical-slab-anchor).
+→ 141 (TEST 14-23 arc) → 147 (+2 L9 redstone-gate-on-TS, +4 L10 decorative-object-anchor) →
+**153** (+2 L11 lantern-under-TS, +1 slabdy outline double-offset, +1 slabdy cache diagnostic, +2
+recorder-manifest-redaction).
 
 ## Session arc since HANDOFF was last accurate (`18e3d7ab..d16a5944`, 26 commits)
 
