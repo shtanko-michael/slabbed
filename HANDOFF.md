@@ -13,9 +13,10 @@
 - **Minecraft:** 1.21.11 · **Loader:** Fabric · **Java:** 21
 - **Version string in tree:** `mod_version=0.5.0-beta.1` (bumped from `0.3.0-beta.2` — decision Q2
   below is now RESOLVED, see the spine entry for the full archaeology).
-- **Pushed to `origin/main`** (was 61 commits local-only through `d16a5944`; see spine for the
-  push date/tag). If this line still says "local only," the push described in the spine entry
-  below did not happen yet — check `git status` / `git log origin/main..HEAD` before trusting it.
+- **`origin/main` is at `ec651943`** (confirmed via `git log origin/main..HEAD`, not memory —
+  memory notes from earlier this session claiming "61 commits local-only" were stale by the time
+  this was checked). This branch is exactly **1 commit ahead of origin**: the `0.5.0-beta.1`
+  release-cut commit above. Not pushed — needs Julia's explicit go-ahead, same as every push.
 - **Latest staged jar:** `SLABBED TEST 24 (v0.5.0-beta.1).jar` (Modrinth jar-swap profile, Slabbed
   + Terrain Slabs; older `SLABBED TEST N` jars disabled, not deleted). Not yet live-confirmed by
   Julia — see CHANGELOG.md's new "Pending live confirmation" section for exactly which fixes in
